@@ -28,16 +28,18 @@ export function getDefaultCamera(rig: AnimationRig): CameraPreset {
     case 'hip_thrust_barbell':
     case 'core_plank_wheel':
       return { azimuth: 0.95, polar: 1.25, distance: 2.35, targetY: 0.72 }
+    case 'pullup_bodyweight':
+    case 'core_hanging_raise':
+      return { azimuth: 2.35, polar: 1.32, distance: 3.1, targetY: 1.32 }
     case 'pulldown_wide':
     case 'pulldown_neutral':
-    case 'pullup_bodyweight':
     case 'row_cable_seated':
     case 'row_barbell':
     case 'row_db_single':
     case 'facepull_cable':
     case 'reverse_pec_deck':
     case 'rear_delt_fly_db':
-      return { azimuth: 2.35, polar: 1.28, distance: 2.45, targetY: 1.05 }
+      return { azimuth: 2.35, polar: 1.28, distance: 2.55, targetY: 1.08 }
     case 'rdl_barbell':
     case 'rdl_db':
     case 'leg_curl_seated':
