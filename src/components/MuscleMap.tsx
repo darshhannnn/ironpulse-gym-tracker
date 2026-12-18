@@ -21,13 +21,13 @@ export const MuscleMap: React.FC<MuscleMapProps> = ({ impacts, pulsePhase = 0.6 
   const getStyle = (id: MuscleId) => {
     const impact = impactMap.get(id)
     if (!impact) {
-      return { fill: '#1E2330', stroke: '#2A3142', fillOpacity: 0.85 }
+      return { fill: '#2B2F3A', stroke: '#424857', fillOpacity: 0.92 }
     }
-    const pulse = 0.78 + 0.22 * pulsePhase
+    const pulse = 0.82 + 0.18 * pulsePhase
     if (impact.intensity === 'primary') {
-      return { fill: '#F43F5E', stroke: '#FDA4AF', fillOpacity: pulse }
+      return { fill: '#FF3B5C', stroke: '#FF9EB0', fillOpacity: pulse }
     }
-    return { fill: '#F59E0B', stroke: '#FCD34D', fillOpacity: 0.65 * pulse }
+    return { fill: '#F59E0B', stroke: '#FCD34D', fillOpacity: 0.75 * pulse }
   }
 
   const renderMuscle = (id: MuscleId, d: string) => {
@@ -63,7 +63,7 @@ export const MuscleMap: React.FC<MuscleMapProps> = ({ impacts, pulsePhase = 0.6 
       <div className="anatomy-grid">
         <div className="anatomy-col">
           <svg viewBox="0 0 180 340" className="anatomy-svg" aria-label="Front body muscle map">
-            <g fill="#161A24" stroke="#2A3142" strokeWidth="1.2">
+            <g fill="#222630" stroke="#474E5E" strokeWidth="1.2">
               <ellipse cx="90" cy="24" rx="14" ry="17" />
               <path d="M82 40 L98 40 L102 52 L78 52 Z" />
               <path d="M56 54 Q90 48 124 54 L132 76 L120 124 L118 164 L62 164 L60 124 L48 76 Z" />
@@ -118,7 +118,7 @@ export const MuscleMap: React.FC<MuscleMapProps> = ({ impacts, pulsePhase = 0.6 
 
         <div className="anatomy-col">
           <svg viewBox="0 0 180 340" className="anatomy-svg" aria-label="Back body muscle map">
-            <g fill="#161A24" stroke="#2A3142" strokeWidth="1.2">
+            <g fill="#222630" stroke="#474E5E" strokeWidth="1.2">
               <ellipse cx="90" cy="24" rx="14" ry="17" />
               <path d="M82 40 L98 40 L102 52 L78 52 Z" />
               <path d="M56 54 Q90 48 124 54 L132 76 L120 124 L118 164 L62 164 L60 124 L48 76 Z" />

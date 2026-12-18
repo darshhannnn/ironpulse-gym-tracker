@@ -105,25 +105,25 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
     }
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
-    renderer.setClearColor(0x10131b, 1)
+    renderer.setClearColor(0x07080b, 1)
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = THREE.PCFSoftShadowMap
     renderer.toneMapping = THREE.ACESFilmicToneMapping
-    renderer.toneMappingExposure = 1.15
+    renderer.toneMappingExposure = 1.2
     el.innerHTML = ''
     el.appendChild(renderer.domElement)
 
     const scene = new THREE.Scene()
-    scene.fog = new THREE.Fog(0x10131b, 5.5, 11)
+    scene.fog = new THREE.Fog(0x07080b, 5.5, 11)
 
     const camera = new THREE.PerspectiveCamera(36, 1.4, 0.1, 30)
 
-    // Clean Studio 3-Point Lighting
-    const hemi = new THREE.HemisphereLight(0xe2e8f0, 0x1e2433, 0.95)
+    // High-contrast Studio 3-Point Lighting on Pitch-Obsidian Backdrop
+    const hemi = new THREE.HemisphereLight(0xf1f5f9, 0x14161c, 0.85)
     scene.add(hemi)
 
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.55)
-    keyLight.position.set(2.8, 4.6, 3.2)
+    const keyLight = new THREE.DirectionalLight(0xfffaf2, 1.85)
+    keyLight.position.set(2.8, 4.8, 3.2)
     keyLight.castShadow = true
     keyLight.shadow.mapSize.width = 1024
     keyLight.shadow.mapSize.height = 1024
@@ -137,15 +137,19 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
     keyLight.shadow.bias = -0.0005
     scene.add(keyLight)
 
-    const rimLight = new THREE.DirectionalLight(0x94a3b8, 0.75)
-    rimLight.position.set(-3.2, 2.8, -2.6)
+    const rimLight = new THREE.DirectionalLight(0xdbeafe, 1.35)
+    rimLight.position.set(-3.0, 3.0, -2.8)
     scene.add(rimLight)
 
-    // Subtle Studio Floor Disc + Shadow Receiver
+    const fillLight = new THREE.DirectionalLight(0xe2e8f0, 0.55)
+    fillLight.position.set(-2.5, 1.8, 2.5)
+    scene.add(fillLight)
+
+    // Subtle Dark Matte Studio Floor Disc + Rim Ring
     const floorMat = new THREE.MeshStandardMaterial({
-      color: 0x151924,
-      roughness: 0.88,
-      metalness: 0.05,
+      color: 0x0e1015,
+      roughness: 0.92,
+      metalness: 0.04,
     })
     const floor = new THREE.Mesh(new THREE.CircleGeometry(2.8, 48), floorMat)
     floor.rotation.x = -Math.PI / 2
@@ -154,7 +158,7 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
 
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(1.45, 1.47, 64),
-      new THREE.MeshBasicMaterial({ color: 0x262d3f, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ color: 0x262933, side: THREE.DoubleSide })
     )
     ring.rotation.x = -Math.PI / 2
     ring.position.y = 0.002

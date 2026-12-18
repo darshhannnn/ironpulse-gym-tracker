@@ -147,14 +147,14 @@ export class Human3DRig {
 
   constructor() {
     this.bodyMat = new THREE.MeshStandardMaterial({
-      color: 0x3b4458,
-      roughness: 0.52,
-      metalness: 0.12,
+      color: 0x8a93a2,
+      roughness: 0.46,
+      metalness: 0.14,
     })
     this.jointMat = new THREE.MeshStandardMaterial({
-      color: 0x4b566e,
-      roughness: 0.48,
-      metalness: 0.14,
+      color: 0x9ca5b4,
+      roughness: 0.42,
+      metalness: 0.16,
     })
 
     const makeJoint = (r: number) => {
@@ -380,7 +380,7 @@ export class Human3DRig {
 
     // 8. FEET / SHOES
     const footGeo = new THREE.BoxGeometry(0.095, 0.062, 0.22)
-    const shoeMat = new THREE.MeshStandardMaterial({ color: 0x222736, roughness: 0.6, metalness: 0.1 })
+    const shoeMat = new THREE.MeshStandardMaterial({ color: 0x3a404d, roughness: 0.55, metalness: 0.12 })
     this.lFootMesh = new THREE.Mesh(footGeo, shoeMat)
     this.rFootMesh = new THREE.Mesh(footGeo, shoeMat)
     this.lFootMesh.castShadow = true
@@ -389,9 +389,9 @@ export class Human3DRig {
   }
 
   private buildEquipment() {
-    const steelMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.28, metalness: 0.8 })
-    const plateMat = new THREE.MeshStandardMaterial({ color: 0x1e2433, roughness: 0.45, metalness: 0.35 })
-    const ringMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.4, metalness: 0.2 })
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0xd4dbe6, roughness: 0.24, metalness: 0.85 })
+    const plateMat = new THREE.MeshStandardMaterial({ color: 0x262a34, roughness: 0.42, metalness: 0.35 })
+    const ringMat = new THREE.MeshStandardMaterial({ color: 0xff3b5c, roughness: 0.38, metalness: 0.2 })
 
     // Barbell
     const barShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 1.95, 14), steelMat)
@@ -471,17 +471,17 @@ export class Human3DRig {
     this.muscleMaterials.forEach((mat, id) => {
       const imp = impactMap.get(id)
       if (!imp) {
-        mat.color.setHex(0x3f495e)
+        mat.color.setHex(0x959fae)
         mat.emissive.setHex(0x000000)
         mat.emissiveIntensity = 0
       } else if (imp.intensity === 'primary') {
-        mat.color.setHex(0xf43f5e)
-        mat.emissive.setHex(0xf43f5e)
-        mat.emissiveIntensity = 0.48 * glow
+        mat.color.setHex(0xff3b5c)
+        mat.emissive.setHex(0xff2e52)
+        mat.emissiveIntensity = 0.52 * glow
       } else {
         mat.color.setHex(0xf59e0b)
         mat.emissive.setHex(0xd97706)
-        mat.emissiveIntensity = 0.25 * glow
+        mat.emissiveIntensity = 0.28 * glow
       }
     })
   }

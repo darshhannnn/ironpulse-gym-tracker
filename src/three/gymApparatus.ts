@@ -5,9 +5,9 @@ import { AnimationRig } from '../types/workout'
 export function buildApparatus(rig: AnimationRig): THREE.Group {
   const group = new THREE.Group()
 
-  const padMat = new THREE.MeshStandardMaterial({ color: 0x1b202d, roughness: 0.78, metalness: 0.05 })
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0x2b3245, roughness: 0.42, metalness: 0.65 })
-  const accentMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.3, metalness: 0.8 })
+  const padMat = new THREE.MeshStandardMaterial({ color: 0x1b1e25, roughness: 0.75, metalness: 0.08 })
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x333844, roughness: 0.38, metalness: 0.65 })
+  const accentMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.25, metalness: 0.85 })
 
   const box = (w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material, rx = 0) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat)
