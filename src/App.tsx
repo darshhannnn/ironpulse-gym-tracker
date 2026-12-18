@@ -277,28 +277,30 @@ export default function App() {
       <header className="header">
         <div className="header-inner">
           <div className="brand">
-            <Dumbbell size={18} className="brand-icon" />
+            <Dumbbell size={17} className="brand-icon" />
             <span className="brand-name">IronPulse</span>
           </div>
 
-          <nav className="nav-pills" aria-label="Main navigation">
-            <button
-              type="button"
-              className={activeTab === 'workout' ? 'active' : ''}
-              onClick={() => setActiveTab('workout')}
-            >
-              Workout
-            </button>
-            <button
-              type="button"
-              className={activeTab === 'history' ? 'active' : ''}
-              onClick={() => setActiveTab('history')}
-            >
-              History{safeHistory.length > 0 ? ` (${safeHistory.length})` : ''}
-            </button>
-          </nav>
-
           <div className="header-right">
+            <nav className="nav-links" aria-label="Main navigation">
+              <button
+                type="button"
+                className={activeTab === 'workout' ? 'active' : ''}
+                onClick={() => setActiveTab('workout')}
+              >
+                Workout
+              </button>
+              <button
+                type="button"
+                className={activeTab === 'history' ? 'active' : ''}
+                onClick={() => setActiveTab('history')}
+              >
+                History{safeHistory.length > 0 ? ` (${safeHistory.length})` : ''}
+              </button>
+            </nav>
+
+            <span className="header-sep" />
+
             <select
               className="split-select"
               value={splitId}
@@ -315,14 +317,14 @@ export default function App() {
               ))}
             </select>
 
-            <div className="unit-switch" role="group" aria-label="Weight unit">
-              <button type="button" className={unit === 'kg' ? 'active' : ''} onClick={() => setUnit('kg')}>
-                kg
-              </button>
-              <button type="button" className={unit === 'lbs' ? 'active' : ''} onClick={() => setUnit('lbs')}>
-                lbs
-              </button>
-            </div>
+            <button
+              type="button"
+              className="unit-pill"
+              onClick={() => setUnit((u) => (u === 'kg' ? 'lbs' : 'kg'))}
+              title="Switch weight unit"
+            >
+              {unit}
+            </button>
           </div>
         </div>
       </header>
@@ -336,7 +338,7 @@ export default function App() {
       <main className="main">
         {activeTab === 'workout' ? (
           <div className="workout-page">
-            {/* Clean 7-Day Strip */}
+            {/* Clean 7-Day Bar */}
             <div className="week-strip" role="tablist" aria-label="Days of the week">
               {currentSplit.days.map((day) => {
                 const isToday = day.dayIndex === todayJsDay
@@ -349,41 +351,42 @@ export default function App() {
                     type="button"
                     role="tab"
                     aria-selected={isSelected}
-                    className={`day-pill ${isSelected ? 'selected' : ''} ${doneAll ? 'done' : ''}`}
+                    className={`day-tab ${isSelected ? 'selected' : ''} ${doneAll ? 'done' : ''}`}
                     onClick={() => {
                       setSelectedDayIndex(day.dayIndex)
                       setSelectedExerciseId(day.exercises[0]?.id ?? '')
                     }}
                   >
-                    <div className="day-pill-top">
-                      <span className="day-abbr">{day.shortDay}</span>
-                      {isToday && <span className="today-indicator" title="Today" />}
-                    </div>
-                    <span className="day-focus-short">
-                      {day.title.replace(/ [AB]$/, '').replace(' — Strength & Width', '').replace(' — Squat & Hinge', '').replace(' — Incline & Angles', '').replace(' — Glutes & Hamstrings', '').replace('Rest & Active Recovery', 'Rest').replace('Mid-Week Mobility & Core', 'Mobility').replace('Active Recovery', 'Recovery')}
+                    <span className="day-abbr">
+                      {day.shortDay}
+                      {isToday && <span className="today-dot" title="Today" />}
                     </span>
                   </button>
                 )
               })}
             </div>
 
-            {/* Compact Day Bar */}
+            {/* Clean Single-Line Day Title */}
             <div className="day-bar">
               <div>
                 <h1 className="page-title">
-                  {currentDay.fullDay} — {currentDay.title}
+                  {currentDay.fullDay} · {currentDay.title.replace(/ [AB]$/, '')}
                 </h1>
-                <p className="page-subtitle">
-                  {currentDay.focus} · {dayStats.done}/{dayStats.total} sets done
-                </p>
               </div>
               <div className="day-bar-actions">
-                <button type="button" className="subtle-btn" onClick={handleResetDay} title="Reset sets">
-                  <RotateCcw size={14} /> Reset
-                </button>
-                <button type="button" className="primary-btn" onClick={handleSaveWorkout}>
-                  <Check size={15} /> Save workout
-                </button>
+                <span className="day-progress-text">
+                  {dayStats.done}/{dayStats.total} sets
+                </span>
+                {dayStats.done > 0 && (
+                  <>
+                    <button type="button" className="text-btn" onClick={handleResetDay} title="Reset sets">
+                      <RotateCcw size={13} /> Reset
+                    </button>
+                    <button type="button" className="primary-btn" onClick={handleSaveWorkout}>
+                      <Check size={14} /> Save
+                    </button>
+                  </>
+                )}
               </div>
             </div>
 
@@ -392,8 +395,6 @@ export default function App() {
               <aside className="exercise-list" aria-label="Exercises">
                 {currentDay.exercises.map((ex, idx) => {
                   const st = getLogState(currentDay.dayIndex, ex)
-                  const chosenVar =
-                    ex.variations.find((v) => v.id === st.selectedVariationId) ?? ex.variations[0]
                   const setsDone = st.sets.filter((s) => s.completed).length
                   const allDone = setsDone === st.sets.length && st.sets.length > 0
                   const isSelected = ex.id === activeExercise.id
@@ -404,13 +405,11 @@ export default function App() {
                       className={`ex-item ${isSelected ? 'active' : ''} ${allDone ? 'done' : ''}`}
                       onClick={() => setSelectedExerciseId(ex.id)}
                     >
-                      <span className="ex-index">{allDone ? <Check size={13} /> : idx + 1}</span>
-                      <div className="ex-info">
-                        <div className="ex-name">{ex.name}</div>
-                        <div className="ex-sub">
-                          {chosenVar.equipment} · {setsDone}/{st.sets.length} sets
-                        </div>
-                      </div>
+                      <span className="ex-index">{allDone ? <Check size={12} /> : idx + 1}</span>
+                      <span className="ex-name">{ex.name}</span>
+                      <span className="ex-count">
+                        {setsDone}/{st.sets.length}
+                      </span>
                     </button>
                   )
                 })}

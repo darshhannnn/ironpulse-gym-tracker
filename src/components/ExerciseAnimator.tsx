@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
-import { Pause, Play, RotateCw } from 'lucide-react'
+import { Pause, Play } from 'lucide-react'
 import { AnimationRig, MuscleImpact } from '../types/workout'
 import { Human3DRig } from '../three/humanRig'
 import { buildApparatus } from '../three/gymApparatus'
@@ -309,48 +309,21 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
   }
 
   return (
-    <div className="animator-card">
-      <div className="card-header-row">
-        <div>
-          <span className="card-label">3D Form Demo</span>
-          <span className="card-sub-inline">{gripOrAngle}</span>
-        </div>
-        <div className="animator-controls">
-          <button
-            type="button"
-            className={`icon-pill-btn ${slowMo ? 'active' : ''}`}
-            onClick={() => setSlowMo((s) => !s)}
-            title="Toggle slow motion"
-          >
-            {slowMo ? '0.5×' : '1×'}
-          </button>
-          <button
-            type="button"
-            className="icon-pill-btn"
-            onClick={() => setPlaying((v) => !v)}
-            aria-label={playing ? 'Pause animation' : 'Play animation'}
-          >
-            {playing ? <Pause size={14} /> : <Play size={14} />}
-          </button>
-        </div>
-      </div>
-
+    <div className="demo-wrap">
       <div
         className="animator-stage-3d"
         role="img"
         aria-label={`Interactive 3D human form demonstration of ${variationName}`}
       >
         {webglError ? (
-          <div className="webgl-fallback">3D view requires WebGL support in your browser.</div>
+          <div className="webgl-fallback">3D view requires WebGL support.</div>
         ) : (
           <div ref={containerRef} className="three-canvas-host" />
         )}
+        <div className="stage-caption">{gripOrAngle}</div>
       </div>
 
       <div className="camera-bar">
-        <span className="orbit-hint">
-          <RotateCw size={12} /> Drag to rotate 360°
-        </span>
         <div className="angle-pills" role="group" aria-label="Camera angle">
           {(['3/4', 'Front', 'Side', 'Back'] as const).map((preset) => (
             <button
@@ -362,6 +335,25 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
               {preset}
             </button>
           ))}
+        </div>
+
+        <div className="animator-controls">
+          <button
+            type="button"
+            className={`icon-pill-btn ${slowMo ? 'active' : ''}`}
+            onClick={() => setSlowMo((s) => !s)}
+            title="Slow motion"
+          >
+            {slowMo ? '0.5×' : '1×'}
+          </button>
+          <button
+            type="button"
+            className="icon-pill-btn"
+            onClick={() => setPlaying((v) => !v)}
+            aria-label={playing ? 'Pause' : 'Play'}
+          >
+            {playing ? <Pause size={13} /> : <Play size={13} />}
+          </button>
         </div>
       </div>
     </div>

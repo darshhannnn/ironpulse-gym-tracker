@@ -13,7 +13,7 @@ function pickExercise(key: keyof typeof EXERCISES, defaultVarId?: string, overri
 export const SPLIT_PROGRAMS: SplitProgram[] = [
   {
     id: 'ppl_6',
-    name: 'Chest/Shoulders/Tri · Back/Bi · Legs (6-Day)',
+    name: '6-Day Push / Pull / Legs',
     subtitle: 'Mon/Thu Chest, Shoulders & Triceps · Tue/Fri Back, Rear Delts & Biceps · Wed/Sat Legs & Abs',
     daysPerWeek: 6,
     days: [
@@ -174,7 +174,7 @@ export const SPLIT_PROGRAMS: SplitProgram[] = [
   },
   {
     id: 'chest_back_legs_sh_6',
-    name: 'Chest+Tri · Back+Bi · Legs+Shoulders (6-Day)',
+    name: '6-Day Legs + Shoulders',
     subtitle: 'Mon/Thu Chest & Triceps · Tue/Fri Back & Biceps · Wed/Sat Legs & Shoulders',
     daysPerWeek: 6,
     days: [

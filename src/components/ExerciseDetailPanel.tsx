@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Check, Plus, Trash2, Timer } from 'lucide-react'
+import { Check, Plus, Trash2, ChevronDown, ChevronUp } from 'lucide-react'
 import { Exercise, ExerciseLogState } from '../types/workout'
 import { ExerciseAnimator } from './ExerciseAnimator'
 import { MuscleMap } from './MuscleMap'
@@ -15,10 +15,18 @@ interface ExerciseDetailPanelProps {
   onStartRest: (seconds: number) => void
 }
 
-function formatRest(sec: number): string {
-  const m = Math.floor(sec / 60)
-  const s = sec % 60
-  return s === 0 ? `${m}m` : `${m}:${s.toString().padStart(2, '0')}`
+function getShortVarLabel(v: Exercise['variations'][number], all: Exercise['variations']): string {
+  const countSameEq = all.filter((x) => x.equipment === v.equipment).length
+  if (countSameEq === 1) return v.equipment
+  // Short clear 2-word distinguisher when multiple variations share an equipment type
+  const words = v.name
+    .replace(/\(.*?\)/g, '')
+    .replace(/\b(Press|Curl|Extension|Raise|Fly|Pulldown|Row|Squat|Deadlift|Machine|Barbell|Dumbbell|Cable|Rope)\b/gi, '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+  const tag = words.slice(0, 2).join(' ')
+  return tag ? `${tag}` : v.equipment
 }
 
 export const ExerciseDetailPanel: React.FC<ExerciseDetailPanelProps> = ({
@@ -32,6 +40,7 @@ export const ExerciseDetailPanel: React.FC<ExerciseDetailPanelProps> = ({
   onStartRest,
 }) => {
   const [pulse, setPulse] = useState(0.5)
+  const [showMore, setShowMore] = useState(false)
 
   const variation =
     exercise.variations.find((v) => v.id === logState.selectedVariationId) ?? exercise.variations[0]
@@ -47,28 +56,16 @@ export const ExerciseDetailPanel: React.FC<ExerciseDetailPanelProps> = ({
 
   return (
     <div className="detail-panel">
-      {/* Clean Exercise Title Row */}
-      <div className="detail-header">
+      {/* Title + Compact Equipment Segmented Switcher */}
+      <div className="detail-top">
         <div>
-          <h2 className="detail-title">{exercise.name}</h2>
+          <h2 className="detail-title">{variation.name}</h2>
           <p className="detail-meta">
-            {exercise.sets} sets · {exercise.repRange} reps · {formatRest(exercise.restSeconds)} rest
+            {exercise.sets} sets × {exercise.repRange} reps
           </p>
         </div>
-        <button
-          type="button"
-          className="subtle-btn"
-          onClick={() => onStartRest(exercise.restSeconds)}
-        >
-          <Timer size={14} />
-          <span>Start rest</span>
-        </button>
-      </div>
 
-      {/* Clean Equipment Variation Switcher */}
-      <div className="variation-bar">
-        <div className="variation-label">Equipment variation</div>
-        <div className="variation-grid" role="tablist" aria-label="Equipment variations">
+        <div className="eq-segment" role="tablist" aria-label="Equipment variation">
           {exercise.variations.map((v) => {
             const active = v.id === variation.id
             return (
@@ -77,18 +74,17 @@ export const ExerciseDetailPanel: React.FC<ExerciseDetailPanelProps> = ({
                 type="button"
                 role="tab"
                 aria-selected={active}
-                className={`variation-btn ${active ? 'active' : ''}`}
+                className={`eq-seg-btn ${active ? 'active' : ''}`}
                 onClick={() => onSelectVariation(v.id)}
               >
-                <span className="variation-eq">{v.equipment}</span>
-                <span className="variation-name">{v.name}</span>
+                {getShortVarLabel(v, exercise.variations)}
               </button>
             )
           })}
         </div>
       </div>
 
-      {/* Animation + Muscle Map */}
+      {/* 3D Human Demo + Clean Front/Back Muscle Target */}
       <div className="visual-grid">
         <ExerciseAnimator
           rig={variation.rig}
@@ -100,55 +96,53 @@ export const ExerciseDetailPanel: React.FC<ExerciseDetailPanelProps> = ({
         <MuscleMap impacts={variation.muscles} pulsePhase={pulse} />
       </div>
 
-      {/* Concise Guide: Where You Feel It + How To Do It */}
-      <div className="guide-grid">
-        <div className="guide-card">
-          <h3 className="guide-heading">Where you should feel it</h3>
-          <p className="guide-text">{variation.feelItHere}</p>
-          <div className="guide-divider" />
-          <p className="guide-note">
-            <strong>Why this equipment:</strong> {variation.whyItShifts}
-          </p>
-          <p className="guide-fix">
-            <strong>Quick fix:</strong> {variation.mistakeFix}
-          </p>
+      {/* Concise 2-Line Form & Impact Summary + Optional Expand */}
+      <div className="cue-section">
+        <div className="cue-row">
+          <span className="cue-tag feel">Feel it</span>
+          <p>{variation.feelItHere}</p>
+        </div>
+        <div className="cue-row">
+          <span className="cue-tag">Form</span>
+          <p>{variation.howToSteps.execution}</p>
         </div>
 
-        <div className="guide-card">
-          <h3 className="guide-heading">How to do it</h3>
-          <ol className="howto-list">
-            <li>
-              <strong>Setup:</strong> {variation.howToSteps.setup}
-            </li>
-            <li>
-              <strong>Movement:</strong> {variation.howToSteps.execution}
-            </li>
-            <li>
-              <strong>Breathing &amp; tip:</strong> {variation.howToSteps.breathing} {variation.howToSteps.proTip}
-            </li>
-          </ol>
-        </div>
+        <button
+          type="button"
+          className="more-toggle"
+          onClick={() => setShowMore((v) => !v)}
+        >
+          <span>{showMore ? 'Hide details' : 'Setup, fix & tip'}</span>
+          {showMore ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+        </button>
+
+        {showMore && (
+          <div className="more-details">
+            <p><strong>Setup:</strong> {variation.howToSteps.setup}</p>
+            <p><strong>Why this equipment:</strong> {variation.whyItShifts}</p>
+            <p><strong>Quick fix:</strong> {variation.mistakeFix}</p>
+            <p><strong>Tip:</strong> {variation.howToSteps.proTip}</p>
+          </div>
+        )}
       </div>
 
-      {/* Direct Set Logger */}
-      <div className="logger-card">
+      {/* Clean Minimal Set Logger */}
+      <div className="logger-section">
         <div className="logger-header">
-          <div>
-            <h3 className="guide-heading">
-              Log sets <span className="muted-count">({completedCount}/{logState.sets.length})</span>
-            </h3>
-          </div>
-          <button type="button" className="subtle-btn" onClick={onAddSet}>
-            <Plus size={14} /> Add set
+          <span className="section-title">
+            Sets <span className="muted-count">{completedCount}/{logState.sets.length}</span>
+          </span>
+          <button type="button" className="text-btn" onClick={onAddSet}>
+            <Plus size={13} /> Add set
           </button>
         </div>
 
         <div className="sets-list">
           <div className="sets-head-row">
             <span>Set</span>
-            <span>Weight ({unit})</span>
+            <span>{unit}</span>
             <span>Reps</span>
-            <span>Done</span>
+            <span />
             <span />
           </div>
           {logState.sets.map((s, idx) => (
@@ -180,7 +174,7 @@ export const ExerciseDetailPanel: React.FC<ExerciseDetailPanelProps> = ({
                 onClick={() => handleToggleComplete(idx, !s.completed)}
                 aria-label={`Complete set ${s.setNumber}`}
               >
-                <Check size={15} />
+                <Check size={14} />
               </button>
               <button
                 type="button"
@@ -189,7 +183,7 @@ export const ExerciseDetailPanel: React.FC<ExerciseDetailPanelProps> = ({
                 disabled={logState.sets.length <= 1}
                 aria-label="Remove set"
               >
-                <Trash2 size={14} />
+                <Trash2 size={13} />
               </button>
             </div>
           ))}

@@ -47,19 +47,7 @@ export const MuscleMap: React.FC<MuscleMapProps> = ({ impacts, pulsePhase = 0.6 
   }
 
   return (
-    <div className="muscle-card">
-      <div className="card-header-row">
-        <span className="card-label">Target Muscles</span>
-        <div className="legend-inline">
-          <span className="legend-item">
-            <span className="dot primary" /> Primary
-          </span>
-          <span className="legend-item">
-            <span className="dot secondary" /> Secondary
-          </span>
-        </div>
-      </div>
-
+    <div className="muscle-wrap">
       <div className="anatomy-grid">
         <div className="anatomy-col">
           <svg viewBox="0 0 180 340" className="anatomy-svg" aria-label="Front body muscle map">
@@ -166,14 +154,18 @@ export const MuscleMap: React.FC<MuscleMapProps> = ({ impacts, pulsePhase = 0.6 
       <div className="muscle-summary">
         {primaryList.length > 0 && (
           <div className="muscle-summary-row">
-            <span className="summary-tag primary">Primary</span>
-            <span className="summary-names">{primaryList.map((m) => SHORT_NAME(m.muscle)).join(', ')}</span>
+            <span className="dot primary" />
+            <span className="summary-names primary-text">
+              {primaryList.map((m) => SHORT_NAME(m.muscle)).join(', ')}
+            </span>
           </div>
         )}
         {secondaryList.length > 0 && (
           <div className="muscle-summary-row">
-            <span className="summary-tag secondary">Secondary</span>
-            <span className="summary-names">{secondaryList.map((m) => SHORT_NAME(m.muscle)).join(', ')}</span>
+            <span className="dot secondary" />
+            <span className="summary-names">
+              {secondaryList.map((m) => SHORT_NAME(m.muscle)).join(', ')}
+            </span>
           </div>
         )}
       </div>
