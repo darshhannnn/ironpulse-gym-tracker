@@ -94,6 +94,7 @@ export const ExerciseDetailPanel: React.FC<ExerciseDetailPanelProps> = ({
           rig={variation.rig}
           variationName={variation.name}
           gripOrAngle={variation.gripOrAngle}
+          impacts={variation.muscles}
           onPulse={setPulse}
         />
         <MuscleMap impacts={variation.muscles} pulsePhase={pulse} />

@@ -553,19 +553,74 @@ button {
   background: var(--surface-2);
 }
 
-.animator-stage {
+.animator-stage-3d {
   border-radius: var(--radius-sm);
   overflow: hidden;
   background: #10131b;
-  flex: 1;
-  display: flex;
-  align-items: center;
+  height: 290px;
+  position: relative;
+  cursor: grab;
 }
 
-.animator-svg {
+.animator-stage-3d:active {
+  cursor: grabbing;
+}
+
+.three-canvas-host {
   width: 100%;
-  height: auto;
-  display: block;
+  height: 100%;
+}
+
+.webgl-fallback {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.camera-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.orbit-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.angle-pills {
+  display: inline-flex;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.angle-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 3px 8px;
+  border-radius: 5px;
+}
+
+.angle-btn:hover {
+  color: var(--text);
+}
+
+.angle-btn.active {
+  background: var(--surface-hover);
+  color: var(--text);
 }
 
 /* ==================== MUSCLE MAP ==================== */
