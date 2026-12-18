@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react'
-import { Timer, Play, Pause, RotateCcw, X, Plus, Minus } from 'lucide-react'
+import { Timer, Play, Pause, X, Plus, Minus } from 'lucide-react'
 
 interface RestTimerProps {
   secondsLeft: number
@@ -8,7 +8,6 @@ interface RestTimerProps {
   visible: boolean
   onToggle: () => void
   onAdjust: (delta: number) => void
-  onReset: () => void
   onClose: () => void
 }
 
@@ -18,12 +17,12 @@ function playBeep() {
     if (!AudioCtx) return
     const ctx = new AudioCtx()
     const now = ctx.currentTime
-    ;[0, 0.16, 0.32].forEach((offset, idx) => {
+    ;[0, 0.16].forEach((offset, idx) => {
       const osc = ctx.createOscillator()
       const gain = ctx.createGain()
       osc.type = 'sine'
-      osc.frequency.value = idx === 2 ? 880 : 660
-      gain.gain.setValueAtTime(0.14, now + offset)
+      osc.frequency.value = idx === 1 ? 880 : 660
+      gain.gain.setValueAtTime(0.12, now + offset)
       gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.14)
       osc.connect(gain)
       gain.connect(ctx.destination)
@@ -31,7 +30,7 @@ function playBeep() {
       osc.stop(now + offset + 0.15)
     })
   } catch {
-    // Audio playback optional if blocked by browser autoplay policy
+    // ignore if audio blocked
   }
 }
 
@@ -42,7 +41,6 @@ export const RestTimer: React.FC<RestTimerProps> = ({
   visible,
   onToggle,
   onAdjust,
-  onReset,
   onClose,
 }) => {
   const prevSecRef = useRef(secondsLeft)
@@ -63,31 +61,25 @@ export const RestTimer: React.FC<RestTimerProps> = ({
   const finished = secondsLeft === 0
 
   return (
-    <div className={`rest-timer-bar ${finished ? 'finished' : ''}`} role="status" aria-live="polite">
-      <div className="rest-timer-progress" style={{ width: `${pct}%` }} />
-      <div className="rest-timer-inner">
+    <div className={`rest-timer ${finished ? 'finished' : ''}`} role="status" aria-live="polite">
+      <div className="rest-timer-bar" style={{ width: `${pct}%` }} />
+      <div className="rest-timer-body">
         <div className="rest-timer-left">
-          <Timer size={18} className="timer-icon" />
-          <div>
-            <div className="rest-timer-label">{finished ? 'REST COMPLETE — GO!' : 'REST TIMER'}</div>
-            <div className="rest-timer-clock">{formatted}</div>
-          </div>
+          <Timer size={16} />
+          <span className="rest-clock">{finished ? 'Done' : formatted}</span>
         </div>
         <div className="rest-timer-actions">
-          <button type="button" className="timer-btn" onClick={() => onAdjust(-15)} title="Subtract 15 seconds">
-            <Minus size={14} /> 15s
+          <button type="button" className="mini-btn" onClick={() => onAdjust(-15)} title="-15s">
+            <Minus size={13} /> 15s
           </button>
-          <button type="button" className="timer-btn" onClick={() => onAdjust(15)} title="Add 15 seconds">
-            <Plus size={14} /> 15s
+          <button type="button" className="mini-btn" onClick={() => onAdjust(15)} title="+15s">
+            <Plus size={13} /> 15s
           </button>
-          <button type="button" className="timer-btn accent" onClick={onToggle} title={running ? 'Pause' : 'Resume'}>
-            {running ? <Pause size={15} /> : <Play size={15} />}
+          <button type="button" className="mini-btn primary" onClick={onToggle} aria-label={running ? 'Pause' : 'Resume'}>
+            {running ? <Pause size={13} /> : <Play size={13} />}
           </button>
-          <button type="button" className="timer-btn" onClick={onReset} title="Reset timer">
-            <RotateCcw size={14} />
-          </button>
-          <button type="button" className="timer-btn ghost" onClick={onClose} title="Dismiss timer">
-            <X size={15} />
+          <button type="button" className="mini-btn ghost" onClick={onClose} aria-label="Close timer">
+            <X size={14} />
           </button>
         </div>
       </div>
