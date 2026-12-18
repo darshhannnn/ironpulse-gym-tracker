@@ -359,7 +359,9 @@ export default function App() {
                       <span className="day-abbr">{day.shortDay}</span>
                       {isToday && <span className="today-indicator" title="Today" />}
                     </div>
-                    <span className="day-focus-short">{day.tag.charAt(0) + day.tag.slice(1).toLowerCase()}</span>
+                    <span className="day-focus-short">
+                      {day.title.replace(/ [AB]$/, '').replace(' — Strength & Width', '').replace(' — Squat & Hinge', '').replace(' — Incline & Angles', '').replace(' — Glutes & Hamstrings', '').replace('Rest & Active Recovery', 'Rest').replace('Mid-Week Mobility & Core', 'Mobility').replace('Active Recovery', 'Recovery')}
+                    </span>
                   </button>
                 )
               })}
