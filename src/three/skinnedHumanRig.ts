@@ -1,0 +1,633 @@
+import * as THREE from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { MuscleId, MuscleImpact } from '../types/workout'
+import { HumanPose, solveIK3D } from './humanRig'
+
+interface MuscleRegionSpec {
+  id: MuscleId
+  // Smooth anatomical distance test in bind-pose standing coordinates (height ~1.83m, facing +Z, arms along +/-X)
+  weight: (x: number, y: number, z: number) => number
+}
+
+function smoothGaussian(dx: number, dy: number, dz: number, rx: number, ry: number, rz: number): number {
+  const d2 = (dx / rx) ** 2 + (dy / ry) ** 2 + (dz / rz) ** 2
+  return d2 > 2.6 ? 0 : Math.exp(-d2 * 1.35)
+}
+
+function bilateral(
+  x: number,
+  y: number,
+  z: number,
+  cx: number,
+  cy: number,
+  cz: number,
+  rx: number,
+  ry: number,
+  rz: number
+): number {
+  return Math.max(
+    smoothGaussian(Math.abs(x) - cx, y - cy, z - cz, rx, ry, rz),
+    0
+  )
+}
+
+const MUSCLE_REGIONS: MuscleRegionSpec[] = [
+  // Chest (front torso z > 0.03)
+  { id: 'upper_chest', weight: (x, y, z) => (z < 0.01 ? 0 : bilateral(x, y, z, 0.085, 1.43, 0.095, 0.09, 0.05, 0.08)) },
+  { id: 'mid_chest', weight: (x, y, z) => (z < 0.01 ? 0 : bilateral(x, y, z, 0.09, 1.36, 0.115, 0.095, 0.06, 0.08)) },
+  { id: 'lower_chest', weight: (x, y, z) => (z < 0.01 ? 0 : bilateral(x, y, z, 0.085, 1.30, 0.105, 0.085, 0.04, 0.08)) },
+
+  // Shoulders (deltoids at |x| ~ 0.21..0.28, y ~ 1.43..1.52)
+  { id: 'front_delts', weight: (x, y, z) => (z < -0.01 ? 0 : bilateral(x, y, z, 0.22, 1.47, 0.055, 0.075, 0.075, 0.065)) },
+  { id: 'side_delts', weight: (x, y, z) => bilateral(x, y, z, 0.25, 1.48, -0.005, 0.08, 0.075, 0.07) },
+  { id: 'rear_delts', weight: (x, y, z) => (z > 0.01 ? 0 : bilateral(x, y, z, 0.22, 1.47, -0.065, 0.075, 0.075, 0.065)) },
+
+  // Arms in T-pose: upper arm |x| ~ 0.28..0.54, y ~ 1.42..1.52; forearm |x| ~ 0.54..0.80
+  { id: 'biceps_long', weight: (x, y, z) => (z < -0.01 ? 0 : bilateral(x, y, z, 0.41, 1.47, 0.045, 0.12, 0.065, 0.065)) },
+  { id: 'biceps_short', weight: (x, y, z) => (z < -0.01 ? 0 : bilateral(x, y, z, 0.39, 1.45, 0.045, 0.12, 0.065, 0.065)) },
+  { id: 'triceps_long', weight: (x, y, z) => (z > 0.01 ? 0 : bilateral(x, y, z, 0.40, 1.44, -0.055, 0.12, 0.07, 0.065)) },
+  { id: 'triceps_lateral', weight: (x, y, z) => (z > 0.01 ? 0 : bilateral(x, y, z, 0.42, 1.48, -0.05, 0.12, 0.065, 0.065)) },
+  { id: 'forearms', weight: (x, y, z) => bilateral(x, y, z, 0.65, 1.46, 0.0, 0.13, 0.07, 0.07) },
+
+  // Back (z < -0.01)
+  { id: 'upper_traps', weight: (x, y, z) => bilateral(x, y, z, 0.085, 1.54, -0.035, 0.10, 0.065, 0.085) },
+  { id: 'mid_traps', weight: (x, y, z) => (z > 0 ? 0 : smoothGaussian(x, y - 1.38, z + 0.095, 0.12, 0.11, 0.085)) },
+  { id: 'lats_upper', weight: (x, y, z) => (z > 0.01 ? 0 : bilateral(x, y, z, 0.145, 1.32, -0.065, 0.085, 0.105, 0.09)) },
+  { id: 'lats_lower', weight: (x, y, z) => (z > 0.01 ? 0 : bilateral(x, y, z, 0.12, 1.18, -0.065, 0.085, 0.11, 0.09)) },
+  { id: 'lower_back', weight: (x, y, z) => (z > 0 ? 0 : smoothGaussian(x, y - 1.07, z + 0.08, 0.095, 0.10, 0.08)) },
+
+  // Core (front torso y ~ 1.00..1.28)
+  { id: 'abs', weight: (x, y, z) => (z < 0.01 ? 0 : smoothGaussian(x, y - 1.15, z - 0.10, 0.085, 0.14, 0.08)) },
+  { id: 'obliques', weight: (x, y, z) => bilateral(x, y, z, 0.135, 1.13, 0.02, 0.06, 0.12, 0.09) },
+
+  // Glutes & Legs
+  { id: 'glutes', weight: (x, y, z) => (z > 0 ? 0 : bilateral(x, y, z, 0.085, 0.90, -0.095, 0.095, 0.105, 0.095)) },
+  { id: 'quads_outer', weight: (x, y, z) => (z < -0.01 ? 0 : bilateral(x, y, z, 0.145, 0.68, 0.055, 0.08, 0.16, 0.095)) },
+  { id: 'quads_inner', weight: (x, y, z) => (z < -0.01 ? 0 : bilateral(x, y, z, 0.075, 0.65, 0.065, 0.075, 0.15, 0.095)) },
+  { id: 'hamstrings', weight: (x, y, z) => (z > 0.01 ? 0 : bilateral(x, y, z, 0.105, 0.68, -0.065, 0.09, 0.16, 0.095)) },
+  { id: 'calves_back', weight: (x, y, z) => (z > 0.02 ? 0 : bilateral(x, y, z, 0.105, 0.31, -0.055, 0.075, 0.135, 0.085)) },
+]
+
+function createSubtleGrainBump(): THREE.CanvasTexture {
+  const size = 256
+  const c = document.createElement('canvas')
+  c.width = size
+  c.height = size
+  const ctx = c.getContext('2d')!
+  ctx.fillStyle = '#808080'
+  ctx.fillRect(0, 0, size, size)
+  for (let x = 0; x < size; x += 3) {
+    const v = 120 + Math.round(Math.sin(x * 0.45) * 18)
+    ctx.strokeStyle = `rgb(${v},${v},${v})`
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    ctx.moveTo(x, 0)
+    ctx.lineTo(x, size)
+    ctx.stroke()
+  }
+  const tex = new THREE.CanvasTexture(c)
+  tex.wrapS = THREE.RepeatWrapping
+  tex.wrapT = THREE.RepeatWrapping
+  tex.repeat.set(4, 4)
+  return tex
+}
+
+export class SkinnedHumanRig {
+  public root = new THREE.Group()
+  public ready = false
+
+  private modelRoot: THREE.Object3D | null = null
+  private skinnedMesh: THREE.SkinnedMesh | null = null
+  private bones = new Map<string, THREE.Bone>()
+  private restLocalQuats = new Map<string, THREE.Quaternion>()
+  private pelvisRestWorldQuat = new THREE.Quaternion()
+  private upperArmLen = 0.297
+  private forearmLen = 0.28
+  private thighLen = 0.407
+  private shinLen = 0.433
+
+  // Cached bind-pose vertex coordinates for instant muscle vertex-color painting
+  private bindPositions: Float32Array | null = null
+  private vertexColors: Float32Array | null = null
+  private lastImpactKey = ''
+
+  // Dynamic 3D equipment meshes
+  private barbellGroup = new THREE.Group()
+  private barbellPlateL!: THREE.Mesh
+  private barbellPlateR!: THREE.Mesh
+  private barbellPlateL2!: THREE.Mesh
+  private barbellPlateR2!: THREE.Mesh
+  private dbLeft = new THREE.Group()
+  private dbRight = new THREE.Group()
+  private abWheelGroup = new THREE.Group()
+  private cableLines: THREE.Line[] = []
+  private handleSpheres: THREE.Mesh[] = []
+
+  constructor(onReady?: () => void) {
+    this.buildEquipment()
+    this.loadModel(onReady)
+  }
+
+  private loadModel(onReady?: () => void) {
+    const loader = new GLTFLoader()
+    loader.load(
+      './models/m2m_human.glb',
+      (gltf) => {
+        const scene = gltf.scene
+        this.modelRoot = scene
+        this.root.add(scene)
+
+        // Ensure world matrices reflect clean rest T-pose
+        scene.updateMatrixWorld(true)
+
+        // Index bones & capture rest quaternions
+        scene.traverse((obj) => {
+          if ((obj as THREE.Bone).isBone) {
+            const b = obj as THREE.Bone
+            this.bones.set(b.name, b)
+            this.restLocalQuats.set(b.name, b.quaternion.clone())
+          }
+          if ((obj as THREE.SkinnedMesh).isSkinnedMesh) {
+            this.skinnedMesh = obj as THREE.SkinnedMesh
+          }
+        })
+
+        // Capture pelvis rest world orientation
+        const pelvis = this.bones.get('pelvis')
+        if (pelvis) {
+          pelvis.getWorldQuaternion(this.pelvisRestWorldQuat)
+        }
+
+        // Measure exact real limb bone lengths from loaded skeleton
+        const measureDist = (aName: string, bName: string, fallback: number) => {
+          const a = this.bones.get(aName)
+          const b = this.bones.get(bName)
+          if (!a || !b) return fallback
+          const pa = new THREE.Vector3()
+          const pb = new THREE.Vector3()
+          a.getWorldPosition(pa)
+          b.getWorldPosition(pb)
+          return pa.distanceTo(pb)
+        }
+        this.upperArmLen = measureDist('upperarm_l', 'lowerarm_l', 0.297)
+        this.forearmLen = measureDist('lowerarm_l', 'hand_l', 0.28)
+        this.thighLen = measureDist('thigh_l', 'calf_l', 0.407)
+        this.shinLen = measureDist('calf_l', 'foot_l', 0.433)
+
+        // Curl fingers slightly into a natural athletic grip
+        this.curlFingers()
+
+        // Configure natural studio material with smooth per-vertex anatomical muscle colors
+        if (this.skinnedMesh) {
+          this.skinnedMesh.castShadow = true
+          this.skinnedMesh.receiveShadow = true
+          this.skinnedMesh.frustumCulled = false
+
+          const geom = this.skinnedMesh.geometry
+          const posAttr = geom.getAttribute('position')
+          const count = posAttr.count
+          this.bindPositions = new Float32Array(count * 3)
+          this.vertexColors = new Float32Array(count * 3)
+
+          // Transform vertex positions into model standing world coordinates (Y-up, height ~1.83m)
+          const meshWorld = this.skinnedMesh.matrixWorld
+          const tmp = new THREE.Vector3()
+          for (let i = 0; i < count; i++) {
+            tmp.set(posAttr.getX(i), posAttr.getY(i), posAttr.getZ(i)).applyMatrix4(meshWorld)
+            this.bindPositions[i * 3] = tmp.x
+            this.bindPositions[i * 3 + 1] = tmp.y
+            this.bindPositions[i * 3 + 2] = tmp.z
+          }
+
+          geom.setAttribute('color', new THREE.BufferAttribute(this.vertexColors, 3))
+
+          const bump = createSubtleGrainBump()
+          this.skinnedMesh.material = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            vertexColors: true,
+            bumpMap: bump,
+            bumpScale: 0.004,
+            roughness: 0.56,
+            metalness: 0.06,
+            side: THREE.FrontSide,
+          })
+
+          this.paintVertexColors([], 0.5, true)
+        }
+
+        this.ready = true
+        onReady?.()
+      },
+      undefined,
+      (err) => {
+        console.error('Failed to load human 3D model:', err)
+      }
+    )
+  }
+
+  private curlFingers() {
+    const fingerPatterns = [/^index_0[123]_/, /^middle_0[123]_/, /^ring_0[123]_/, /^pinky_0[123]_/]
+    this.bones.forEach((bone, name) => {
+      if (fingerPatterns.some((re) => re.test(name))) {
+        const rest = this.restLocalQuats.get(name)
+        if (rest) {
+          const curl = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.58)
+          const next = rest.clone().multiply(curl)
+          this.restLocalQuats.set(name, next)
+          bone.quaternion.copy(next)
+        }
+      }
+    })
+  }
+
+  private buildEquipment() {
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0xd4dbe6, roughness: 0.24, metalness: 0.85 })
+    const plateMat = new THREE.MeshStandardMaterial({ color: 0x20242c, roughness: 0.42, metalness: 0.35 })
+    const ringMat = new THREE.MeshStandardMaterial({ color: 0xe04a3d, roughness: 0.38, metalness: 0.2 })
+
+    const barShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 1.95, 14), steelMat)
+    barShaft.rotation.z = Math.PI / 2
+    barShaft.castShadow = true
+    this.barbellGroup.add(barShaft)
+
+    const makePlate = (x: number, r: number, w: number, mat: THREE.Material) => {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 24), mat)
+      p.rotation.z = Math.PI / 2
+      p.position.x = x
+      p.castShadow = true
+      return p
+    }
+    this.barbellPlateL = makePlate(-0.76, 0.21, 0.048, plateMat)
+    this.barbellPlateR = makePlate(0.76, 0.21, 0.048, plateMat)
+    this.barbellPlateL2 = makePlate(-0.82, 0.17, 0.036, ringMat)
+    this.barbellPlateR2 = makePlate(0.82, 0.17, 0.036, ringMat)
+    this.barbellGroup.add(this.barbellPlateL, this.barbellPlateR, this.barbellPlateL2, this.barbellPlateR2)
+    this.barbellGroup.visible = false
+    this.root.add(this.barbellGroup)
+
+    const buildDb = (g: THREE.Group) => {
+      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.14, 12), steelMat)
+      handle.rotation.z = Math.PI / 2
+      const headL = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 0.075, 6), plateMat)
+      headL.rotation.z = Math.PI / 2
+      headL.position.x = -0.105
+      headL.castShadow = true
+      const headR = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 0.075, 6), plateMat)
+      headR.rotation.z = Math.PI / 2
+      headR.position.x = 0.105
+      headR.castShadow = true
+      g.add(handle, headL, headR)
+      g.visible = false
+      this.root.add(g)
+    }
+    buildDb(this.dbLeft)
+    buildDb(this.dbRight)
+
+    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.055, 22), plateMat)
+    wheel.rotation.z = Math.PI / 2
+    const wheelAxle = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.34, 12), steelMat)
+    wheelAxle.rotation.z = Math.PI / 2
+    this.abWheelGroup.add(wheel, wheelAxle)
+    this.abWheelGroup.visible = false
+    this.root.add(this.abWheelGroup)
+
+    for (let i = 0; i < 2; i++) {
+      const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()])
+      const mat = new THREE.LineBasicMaterial({ color: 0xcbd5e1 })
+      const line = new THREE.Line(geo, mat)
+      line.visible = false
+      this.cableLines.push(line)
+      this.root.add(line)
+
+      const h = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 10), steelMat)
+      h.visible = false
+      this.handleSpheres.push(h)
+      this.root.add(h)
+    }
+  }
+
+  public setMuscleHighlights(impacts: MuscleImpact[], pulse: number) {
+    // Quantize pulse gently so vertex color buffer updates stay buttery fast
+    const bucket = Math.round(pulse * 10)
+    const key = impacts.map((m) => `${m.muscle}:${m.intensity}`).join('|') + '@' + bucket
+    if (key === this.lastImpactKey) return
+    this.lastImpactKey = key
+    this.paintVertexColors(impacts, pulse, false)
+  }
+
+  private paintVertexColors(impacts: MuscleImpact[], pulse: number, force: boolean) {
+    if (!this.skinnedMesh || !this.bindPositions || !this.vertexColors) return
+    if (!force && !this.ready) return
+
+    const active = impacts.filter((m) => m.intensity === 'primary' || m.intensity === 'secondary')
+    const activeRegions = active
+      .map((imp) => {
+        const spec = MUSCLE_REGIONS.find((r) => r.id === imp.muscle)
+        return spec ? { spec, intensity: imp.intensity } : null
+      })
+      .filter((x): x is { spec: MuscleRegionSpec; intensity: 'primary' | 'secondary' } => x !== null)
+
+    const glutesActive = active.some((a) => a.muscle === 'glutes')
+    const boost = 0.8 + 0.2 * pulse
+
+    // Natural warm athletic graphite-stone skin tone (clear against pitch obsidian)
+    const baseR = 0.68
+    const baseG = 0.70
+    const baseB = 0.74
+
+    // Matte black athletic compression shorts
+    const shortR = 0.08
+    const shortG = 0.09
+    const shortB = 0.11
+
+    // Subtle dark training shoes
+    const shoeR = 0.15
+    const shoeG = 0.16
+    const shoeB = 0.19
+
+    // Terracotta-crimson primary & warm amber-coral secondary
+    const priR = 0.96 * boost
+    const priG = 0.25 * boost
+    const priB = 0.20 * boost
+
+    const secR = 0.85 * boost
+    const secG = 0.46 * boost
+    const secB = 0.24 * boost
+
+    const pos = this.bindPositions
+    const col = this.vertexColors
+    const count = pos.length / 3
+
+    for (let i = 0; i < count; i++) {
+      const x = pos[i * 3]
+      const y = pos[i * 3 + 1]
+      const z = pos[i * 3 + 2]
+
+      // Base garment/skin color
+      let r = baseR
+      let g = baseG
+      let b = baseB
+
+      // Athletic shorts band (pelvis + upper thigh)
+      const inShorts = y > 0.73 && y < 1.00 && Math.abs(x) < 0.24
+      if (inShorts) {
+        r = shortR
+        g = shortG
+        b = shortB
+      } else if (y < 0.085) {
+        r = shoeR
+        g = shoeG
+        b = shoeB
+      }
+
+      // Compute primary & secondary muscle weights smoothly
+      let pW = 0
+      let sW = 0
+      for (let k = 0; k < activeRegions.length; k++) {
+        const w = activeRegions[k].spec.weight(x, y, z)
+        if (w <= 0.02) continue
+        if (activeRegions[k].intensity === 'primary') {
+          if (w > pW) pW = w
+        } else {
+          if (w > sW) sW = w
+        }
+      }
+
+      // Allow glute highlight to glow through shorts region when glutes are active
+      if (inShorts && !glutesActive) {
+        pW *= 0.25
+        sW *= 0.25
+      }
+
+      if (pW > 0.05) {
+        const t = Math.min(1, pW * 1.15)
+        r = r * (1 - t) + priR * t
+        g = g * (1 - t) + priG * t
+        b = b * (1 - t) + priB * t
+      } else if (sW > 0.05) {
+        const t = Math.min(0.85, sW * 0.95)
+        r = r * (1 - t) + secR * t
+        g = g * (1 - t) + secG * t
+        b = b * (1 - t) + secB * t
+      }
+
+      col[i * 3] = Math.min(1, r)
+      col[i * 3 + 1] = Math.min(1, g)
+      col[i * 3 + 2] = Math.min(1, b)
+    }
+
+    const colorAttr = this.skinnedMesh.geometry.getAttribute('color') as THREE.BufferAttribute
+    colorAttr.needsUpdate = true
+  }
+
+  /** Rotates `bone` so the vector from `bone` to `child` points smoothly toward `targetWorldPos` */
+  private aimBone(boneName: string, childName: string, targetWorldPos: THREE.Vector3) {
+    const bone = this.bones.get(boneName)
+    const child = this.bones.get(childName)
+    if (!bone || !child || !bone.parent) return
+
+    const rest = this.restLocalQuats.get(boneName)
+    if (rest) bone.quaternion.copy(rest)
+    bone.updateMatrixWorld(true)
+
+    const curFrom = new THREE.Vector3()
+    const curTo = new THREE.Vector3()
+    bone.getWorldPosition(curFrom)
+    child.getWorldPosition(curTo)
+
+    const curDir = curTo.sub(curFrom).normalize()
+    const desiredDir = targetWorldPos.clone().sub(curFrom)
+    if (desiredDir.lengthSq() < 0.00001) return
+    desiredDir.normalize()
+
+    const swingWorld = new THREE.Quaternion().setFromUnitVectors(curDir, desiredDir)
+    const curWorldQ = new THREE.Quaternion()
+    bone.getWorldQuaternion(curWorldQ)
+
+    const targetWorldQ = swingWorld.multiply(curWorldQ)
+    const parentWorldQ = new THREE.Quaternion()
+    bone.parent.getWorldQuaternion(parentWorldQ)
+
+    bone.quaternion.copy(parentWorldQ.invert().multiply(targetWorldQ))
+    bone.updateMatrixWorld(true)
+  }
+
+  public applyPose(pose: HumanPose) {
+    if (!this.ready || !this.modelRoot) return
+
+    const pelvis = this.bones.get('pelvis')
+    if (!pelvis || !pelvis.parent) return
+
+    // 1. Reset upper-body spine/clavicle/neck/head to natural rest pose
+    const resetBones = ['spine_01', 'spine_02', 'spine_03', 'neck_01', 'head', 'clavicle_l', 'clavicle_r', 'foot_l', 'foot_r']
+    resetBones.forEach((name) => {
+      const b = this.bones.get(name)
+      const q = this.restLocalQuats.get(name)
+      if (b && q) b.quaternion.copy(q)
+    })
+
+    // 2. Position & orient Pelvis in world space from pose.pelvis, pose.chest, pose.torsoForward
+    const pelvisW = new THREE.Vector3(pose.pelvis.x, pose.pelvis.y, pose.pelvis.z)
+    const chestW = new THREE.Vector3(pose.chest.x, pose.chest.y, pose.chest.z)
+    const up = chestW.clone().sub(pelvisW).normalize()
+    const rawFwd = new THREE.Vector3(pose.torsoForward.x, pose.torsoForward.y, pose.torsoForward.z).normalize()
+
+    // Orthonormal right-handed torso frame: X = Up x Fwd (+X is character's anatomical left _l)
+    let right = new THREE.Vector3().crossVectors(up, rawFwd)
+    if (right.lengthSq() < 0.0001) {
+      right = new THREE.Vector3(1, 0, 0)
+    } else {
+      right.normalize()
+    }
+    const fwd = new THREE.Vector3().crossVectors(right, up).normalize()
+
+    const torsoMat = new THREE.Matrix4().makeBasis(right, up, fwd)
+    const torsoWorldQ = new THREE.Quaternion().setFromRotationMatrix(torsoMat)
+
+    // Place pelvis at exact world position inside pelvis.parent
+    pelvis.parent.updateMatrixWorld(true)
+    const pelvisLocalPos = pelvis.parent.worldToLocal(pelvisW.clone())
+    pelvis.position.copy(pelvisLocalPos)
+
+    const parentWorldQ = new THREE.Quaternion()
+    pelvis.parent.getWorldQuaternion(parentWorldQ)
+    const targetPelvisWorldQ = torsoWorldQ.clone().multiply(this.pelvisRestWorldQuat)
+    pelvis.quaternion.copy(parentWorldQ.invert().multiply(targetPelvisWorldQ))
+
+    this.modelRoot.updateMatrixWorld(true)
+
+    // 3. Solve 3D 2-Bone IK for Arms
+    // Note: in m2m_human.glb, _l is +X (pose.rHand) and _r is -X (pose.lHand)
+    const solveArm = (
+      upperName: string,
+      lowerName: string,
+      handName: string,
+      targetHand: THREE.Vector3,
+      elbowHint: THREE.Vector3
+    ) => {
+      const shBone = this.bones.get(upperName)
+      if (!shBone) return
+      const shPos = new THREE.Vector3()
+      shBone.getWorldPosition(shPos)
+      const elbowPos = solveIK3D(shPos, targetHand, this.upperArmLen, this.forearmLen, elbowHint)
+      this.aimBone(upperName, lowerName, elbowPos)
+      this.aimBone(lowerName, handName, targetHand)
+    }
+
+    solveArm(
+      'upperarm_l',
+      'lowerarm_l',
+      'hand_l',
+      new THREE.Vector3(pose.rHand.x, pose.rHand.y, pose.rHand.z),
+      new THREE.Vector3(pose.rElbowHint.x, pose.rElbowHint.y, pose.rElbowHint.z)
+    )
+    solveArm(
+      'upperarm_r',
+      'lowerarm_r',
+      'hand_r',
+      new THREE.Vector3(pose.lHand.x, pose.lHand.y, pose.lHand.z),
+      new THREE.Vector3(pose.lElbowHint.x, pose.lElbowHint.y, pose.lElbowHint.z)
+    )
+
+    // 4. Solve 3D 2-Bone IK for Legs
+    const solveLeg = (
+      thighName: string,
+      calfName: string,
+      footName: string,
+      targetFoot: THREE.Vector3,
+      kneeHint: THREE.Vector3
+    ) => {
+      const hipBone = this.bones.get(thighName)
+      if (!hipBone) return
+      const hipPos = new THREE.Vector3()
+      hipBone.getWorldPosition(hipPos)
+      const kneePos = solveIK3D(hipPos, targetFoot, this.thighLen, this.shinLen, kneeHint)
+      this.aimBone(thighName, calfName, kneePos)
+      this.aimBone(calfName, footName, targetFoot)
+    }
+
+    solveLeg(
+      'thigh_l',
+      'calf_l',
+      'foot_l',
+      new THREE.Vector3(pose.rFoot.x, pose.rFoot.y, pose.rFoot.z),
+      new THREE.Vector3(pose.rKneeHint.x, pose.rKneeHint.y, pose.rKneeHint.z)
+    )
+    solveLeg(
+      'thigh_r',
+      'calf_r',
+      'foot_r',
+      new THREE.Vector3(pose.lFoot.x, pose.lFoot.y, pose.lFoot.z),
+      new THREE.Vector3(pose.lKneeHint.x, pose.lKneeHint.y, pose.lKneeHint.z)
+    )
+
+    // 5. Place Dynamic Equipment
+    if (pose.barbell) {
+      this.barbellGroup.visible = true
+      const a = new THREE.Vector3(pose.barbell.a.x, pose.barbell.a.y, pose.barbell.a.z)
+      const b = new THREE.Vector3(pose.barbell.b.x, pose.barbell.b.y, pose.barbell.b.z)
+      this.barbellGroup.position.addVectors(a, b).multiplyScalar(0.5)
+      const axis = new THREE.Vector3().subVectors(b, a).normalize()
+      this.barbellGroup.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), axis)
+      const scale = (pose.barbell.plateRadius ?? 0.21) / 0.21
+      this.barbellPlateL.scale.set(scale, 1, scale)
+      this.barbellPlateR.scale.set(scale, 1, scale)
+      this.barbellPlateL2.scale.set(scale, 1, scale)
+      this.barbellPlateR2.scale.set(scale, 1, scale)
+    } else {
+      this.barbellGroup.visible = false
+    }
+
+    if (pose.dumbbells?.left) {
+      this.dbLeft.visible = true
+      this.dbLeft.position.set(pose.dumbbells.left.pos.x, pose.dumbbells.left.pos.y, pose.dumbbells.left.pos.z)
+      const d = pose.dumbbells.left.dir
+        ? new THREE.Vector3(pose.dumbbells.left.dir.x, pose.dumbbells.left.dir.y, pose.dumbbells.left.dir.z).normalize()
+        : new THREE.Vector3(1, 0, 0)
+      this.dbLeft.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), d)
+    } else {
+      this.dbLeft.visible = false
+    }
+
+    if (pose.dumbbells?.right) {
+      this.dbRight.visible = true
+      this.dbRight.position.set(pose.dumbbells.right.pos.x, pose.dumbbells.right.pos.y, pose.dumbbells.right.pos.z)
+      const d = pose.dumbbells.right.dir
+        ? new THREE.Vector3(pose.dumbbells.right.dir.x, pose.dumbbells.right.dir.y, pose.dumbbells.right.dir.z).normalize()
+        : new THREE.Vector3(1, 0, 0)
+      this.dbRight.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), d)
+    } else {
+      this.dbRight.visible = false
+    }
+
+    if (pose.abWheel) {
+      this.abWheelGroup.visible = true
+      this.abWheelGroup.position.set(pose.abWheel.x, pose.abWheel.y, pose.abWheel.z)
+    } else {
+      this.abWheelGroup.visible = false
+    }
+
+    this.cableLines.forEach((line, i) => {
+      const c = pose.cables?.[i]
+      if (c) {
+        line.visible = true
+        const posAttr = line.geometry.getAttribute('position') as THREE.BufferAttribute
+        posAttr.setXYZ(0, c.from.x, c.from.y, c.from.z)
+        posAttr.setXYZ(1, c.to.x, c.to.y, c.to.z)
+        posAttr.needsUpdate = true
+      } else {
+        line.visible = false
+      }
+    })
+
+    this.handleSpheres.forEach((h, i) => {
+      const hp = pose.cableHandles?.[i]
+      if (hp) {
+        h.visible = true
+        h.position.set(hp.x, hp.y, hp.z)
+      } else {
+        h.visible = false
+      }
+    })
+  }
+}

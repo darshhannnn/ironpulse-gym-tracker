@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { Pause, Play } from 'lucide-react'
 import { AnimationRig, MuscleImpact } from '../types/workout'
 import { STUDIO_MOTION_VISUALS } from '../data/motionVisuals'
-import { Human3DRig } from '../three/humanRig'
+import { SkinnedHumanRig } from '../three/skinnedHumanRig'
 import { buildApparatus } from '../three/gymApparatus'
 import { getDefaultCamera, sampleExercisePose } from '../three/exercisePoses'
 
@@ -172,7 +172,7 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
     ring.position.y = 0.002
     scene.add(ring)
 
-    const human = new Human3DRig()
+    const human = new SkinnedHumanRig()
     scene.add(human.root)
 
     const apparatusSlot = new THREE.Group()
