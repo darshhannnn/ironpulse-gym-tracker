@@ -110,6 +110,15 @@ export class SkinnedHumanRig {
   private bindPositions: Float32Array | null = null
   private vertexColors: Float32Array | null = null
   private lastImpactKey = ''
+  private pulseUniform = { value: 0.5 }
+
+  // Glowing 3D trajectory path trails (left & right hand / bar / foot)
+  private trailLeft!: THREE.Line
+  private trailRight!: THREE.Line
+  private trailPointsL: THREE.Vector3[] = []
+  private trailPointsR: THREE.Vector3[] = []
+  private readonly maxTrailPts = 28
+  private lastRigKey = ''
 
   // Dynamic 3D equipment meshes
   private barbellGroup = new THREE.Group()
@@ -202,15 +211,34 @@ export class SkinnedHumanRig {
           geom.setAttribute('color', new THREE.BufferAttribute(this.vertexColors, 3))
 
           const bump = createSubtleGrainBump()
-          this.skinnedMesh.material = new THREE.MeshStandardMaterial({
+          const mat = new THREE.MeshStandardMaterial({
             color: 0xffffff,
             vertexColors: true,
             bumpMap: bump,
-            bumpScale: 0.004,
-            roughness: 0.56,
-            metalness: 0.06,
+            bumpScale: 0.005,
+            roughness: 0.44,
+            metalness: 0.12,
+            envMapIntensity: 0.9,
             side: THREE.FrontSide,
           })
+
+          // Dynamic subsurface crimson muscle radiance + crisp Fresnel rim glow
+          mat.onBeforeCompile = (shader) => {
+            shader.uniforms.uPulse = this.pulseUniform
+            shader.fragmentShader =
+              'uniform float uPulse;\n' +
+              shader.fragmentShader.replace(
+                '#include <emissivemap_fragment>',
+                `#include <emissivemap_fragment>
+                float muscleHeat = clamp((vColor.r - vColor.b) * 1.45, 0.0, 1.0);
+                vec3 heatColor = mix(vec3(1.0, 0.45, 0.15), vec3(1.0, 0.16, 0.12), smoothstep(0.45, 0.85, muscleHeat));
+                totalEmissiveRadiance += heatColor * muscleHeat * (0.28 + 0.72 * uPulse);
+                float rimFactor = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.6);
+                totalEmissiveRadiance += vec3(0.24, 0.34, 0.48) * rimFactor * 0.42;`
+              )
+          }
+
+          this.skinnedMesh.material = mat
 
           this.paintVertexColors([], 0.5, true)
         }
@@ -303,7 +331,7 @@ export class SkinnedHumanRig {
 
     for (let i = 0; i < 2; i++) {
       const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()])
-      const mat = new THREE.LineBasicMaterial({ color: 0xcbd5e1 })
+      const mat = new THREE.LineBasicMaterial({ color: 0xe2e8f0 })
       const line = new THREE.Line(geo, mat)
       line.visible = false
       this.cableLines.push(line)
@@ -314,11 +342,65 @@ export class SkinnedHumanRig {
       this.handleSpheres.push(h)
       this.root.add(h)
     }
+
+    // Sleek glowing 3D motion-path trails
+    const makeTrail = () => {
+      const positions = new Float32Array(this.maxTrailPts * 3)
+      const colors = new Float32Array(this.maxTrailPts * 3)
+      const geo = new THREE.BufferGeometry()
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+      geo.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+      geo.setDrawRange(0, 0)
+      const mat = new THREE.LineBasicMaterial({
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.78,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+      const line = new THREE.Line(geo, mat)
+      line.frustumCulled = false
+      this.root.add(line)
+      return line
+    }
+    this.trailLeft = makeTrail()
+    this.trailRight = makeTrail()
+  }
+
+  public resetTrails(rigKey: string) {
+    if (this.lastRigKey === rigKey) return
+    this.lastRigKey = rigKey
+    this.trailPointsL = []
+    this.trailPointsR = []
+    this.trailLeft.geometry.setDrawRange(0, 0)
+    this.trailRight.geometry.setDrawRange(0, 0)
+  }
+
+  private pushTrail(line: THREE.Line, buffer: THREE.Vector3[], pt: THREE.Vector3) {
+    if (buffer.length > 0 && buffer[buffer.length - 1].distanceToSquared(pt) < 0.00015) {
+      return
+    }
+    buffer.push(pt.clone())
+    if (buffer.length > this.maxTrailPts) buffer.shift()
+
+    const posAttr = line.geometry.getAttribute('position') as THREE.BufferAttribute
+    const colAttr = line.geometry.getAttribute('color') as THREE.BufferAttribute
+    const n = buffer.length
+    for (let i = 0; i < n; i++) {
+      const p = buffer[i]
+      posAttr.setXYZ(i, p.x, p.y, p.z)
+      const t = i / Math.max(1, n - 1) // 0 = old tail, 1 = bright leading head
+      const fade = t * t
+      colAttr.setXYZ(i, 1.0 * fade, 0.34 * fade, 0.28 * fade)
+    }
+    posAttr.needsUpdate = true
+    colAttr.needsUpdate = true
+    line.geometry.setDrawRange(0, n)
   }
 
   public setMuscleHighlights(impacts: MuscleImpact[], pulse: number) {
-    // Quantize pulse gently so vertex color buffer updates stay buttery fast
-    const bucket = Math.round(pulse * 10)
+    this.pulseUniform.value = pulse
+    const bucket = Math.round(pulse * 12)
     const key = impacts.map((m) => `${m.muscle}:${m.intensity}`).join('|') + '@' + bucket
     if (key === this.lastImpactKey) return
     this.lastImpactKey = key
@@ -619,5 +701,62 @@ export class SkinnedHumanRig {
         h.visible = false
       }
     })
+
+    // 6. Update glowing 3D motion-path trails on moving extremities
+    if (pose.barbell) {
+      const mid = new THREE.Vector3(
+        (pose.barbell.a.x + pose.barbell.b.x) * 0.5,
+        (pose.barbell.a.y + pose.barbell.b.y) * 0.5,
+        (pose.barbell.a.z + pose.barbell.b.z) * 0.5
+      )
+      this.pushTrail(this.trailLeft, this.trailPointsL, mid)
+      this.trailRight.geometry.setDrawRange(0, 0)
+    } else if (pose.dumbbells?.left && pose.dumbbells?.right) {
+      this.pushTrail(
+        this.trailLeft,
+        this.trailPointsL,
+        new THREE.Vector3(pose.dumbbells.left.pos.x, pose.dumbbells.left.pos.y, pose.dumbbells.left.pos.z)
+      )
+      this.pushTrail(
+        this.trailRight,
+        this.trailPointsR,
+        new THREE.Vector3(pose.dumbbells.right.pos.x, pose.dumbbells.right.pos.y, pose.dumbbells.right.pos.z)
+      )
+    } else if (pose.dumbbells?.right) {
+      this.pushTrail(
+        this.trailRight,
+        this.trailPointsR,
+        new THREE.Vector3(pose.dumbbells.right.pos.x, pose.dumbbells.right.pos.y, pose.dumbbells.right.pos.z)
+      )
+      this.trailLeft.geometry.setDrawRange(0, 0)
+    } else if (pose.cableHandles && pose.cableHandles.length === 2) {
+      this.pushTrail(
+        this.trailLeft,
+        this.trailPointsL,
+        new THREE.Vector3(pose.cableHandles[0].x, pose.cableHandles[0].y, pose.cableHandles[0].z)
+      )
+      this.pushTrail(
+        this.trailRight,
+        this.trailPointsR,
+        new THREE.Vector3(pose.cableHandles[1].x, pose.cableHandles[1].y, pose.cableHandles[1].z)
+      )
+    } else if (pose.cableHandles && pose.cableHandles.length === 1) {
+      this.pushTrail(
+        this.trailRight,
+        this.trailPointsR,
+        new THREE.Vector3(pose.cableHandles[0].x, pose.cableHandles[0].y, pose.cableHandles[0].z)
+      )
+      this.trailLeft.geometry.setDrawRange(0, 0)
+    } else {
+      // Bodyweight / machine legs: track chest or feet movement
+      const lMove = Math.abs(pose.lFoot.y - 0.05) + Math.abs(pose.rFoot.y - 0.05)
+      if (lMove > 0.35) {
+        this.pushTrail(this.trailLeft, this.trailPointsL, new THREE.Vector3(pose.lFoot.x, pose.lFoot.y, pose.lFoot.z))
+        this.pushTrail(this.trailRight, this.trailPointsR, new THREE.Vector3(pose.rFoot.x, pose.rFoot.y, pose.rFoot.z))
+      } else {
+        this.pushTrail(this.trailLeft, this.trailPointsL, new THREE.Vector3(pose.chest.x, pose.chest.y, pose.chest.z))
+        this.trailRight.geometry.setDrawRange(0, 0)
+      }
+    }
   }
 }

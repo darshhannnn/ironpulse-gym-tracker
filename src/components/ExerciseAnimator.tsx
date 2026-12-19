@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { Pause, Play } from 'lucide-react'
 import { AnimationRig, MuscleImpact } from '../types/workout'
 import { STUDIO_MOTION_VISUALS } from '../data/motionVisuals'
@@ -114,7 +115,7 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
     }
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
-    renderer.setClearColor(0x07080b, 1)
+    renderer.setClearColor(0x060709, 1)
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = THREE.PCFSoftShadowMap
     renderer.toneMapping = THREE.ACESFilmicToneMapping
@@ -123,16 +124,21 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
     el.appendChild(renderer.domElement)
 
     const scene = new THREE.Scene()
-    scene.fog = new THREE.Fog(0x07080b, 5.5, 11)
+    scene.fog = new THREE.Fog(0x060709, 5.2, 10.5)
+
+    // Real softbox studio reflections for chrome barbells, steel frames, and sculpted skin
+    const pmrem = new THREE.PMREMGenerator(renderer)
+    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+    scene.environment = envTex
 
     const camera = new THREE.PerspectiveCamera(36, 1.4, 0.1, 30)
 
-    // Sculptural 3-point studio lighting to carve muscle striations cleanly on obsidian black
-    const hemi = new THREE.HemisphereLight(0xf1f5f9, 0x111318, 0.8)
+    // Dramatic Cinematic 4-Point Studio Lighting
+    const hemi = new THREE.HemisphereLight(0xdbeafe, 0x0b0d12, 0.55)
     scene.add(hemi)
 
-    const keyLight = new THREE.DirectionalLight(0xfffaf2, 1.95)
-    keyLight.position.set(2.8, 4.8, 3.2)
+    const keyLight = new THREE.DirectionalLight(0xfff7ed, 2.1)
+    keyLight.position.set(2.6, 5.2, 3.0)
     keyLight.castShadow = true
     keyLight.shadow.mapSize.width = 1024
     keyLight.shadow.mapSize.height = 1024
@@ -143,34 +149,63 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
     keyLight.shadow.camera.right = d
     keyLight.shadow.camera.top = d
     keyLight.shadow.camera.bottom = -d
-    keyLight.shadow.bias = -0.0005
+    keyLight.shadow.bias = -0.0004
     scene.add(keyLight)
 
-    const rimLight = new THREE.DirectionalLight(0xdbeafe, 1.45)
-    rimLight.position.set(-3.0, 3.1, -2.8)
+    // Crisp cool-ice rim light carving a razor silhouette against pitch obsidian
+    const rimLight = new THREE.DirectionalLight(0x93c5fd, 1.85)
+    rimLight.position.set(-3.2, 3.4, -3.0)
     scene.add(rimLight)
 
-    const fillLight = new THREE.DirectionalLight(0xe2e8f0, 0.52)
-    fillLight.position.set(-2.4, 1.6, 2.4)
-    scene.add(fillLight)
+    // Dynamic warm crimson accent light that swells softly on Peak Contraction
+    const pulseLight = new THREE.PointLight(0xff3b2f, 0.8, 4.5, 1.8)
+    pulseLight.position.set(0.9, 1.35, 1.1)
+    scene.add(pulseLight)
+
+    // Procedural radial spotlight studio floor fading smoothly into pitch obsidian
+    const floorCanvas = document.createElement('canvas')
+    floorCanvas.width = 512
+    floorCanvas.height = 512
+    const fCtx = floorCanvas.getContext('2d')!
+    const grad = fCtx.createRadialGradient(256, 256, 12, 256, 256, 256)
+    grad.addColorStop(0, '#232836')
+    grad.addColorStop(0.45, '#13161e')
+    grad.addColorStop(0.8, '#090a0e')
+    grad.addColorStop(1, '#060709')
+    fCtx.fillStyle = grad
+    fCtx.fillRect(0, 0, 512, 512)
+    const floorTex = new THREE.CanvasTexture(floorCanvas)
 
     const floorMat = new THREE.MeshStandardMaterial({
-      color: 0x0d0f14,
-      roughness: 0.92,
-      metalness: 0.04,
+      map: floorTex,
+      roughness: 0.48,
+      metalness: 0.25,
+      envMapIntensity: 0.6,
     })
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(2.8, 48), floorMat)
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(3.2, 64), floorMat)
     floor.rotation.x = -Math.PI / 2
     floor.receiveShadow = true
     scene.add(floor)
 
-    const ring = new THREE.Mesh(
-      new THREE.RingGeometry(1.45, 1.47, 64),
-      new THREE.MeshBasicMaterial({ color: 0x22252f, side: THREE.DoubleSide })
+    // Sleek dual concentric athletic floor halo rings (inner crimson pulse + outer graphite)
+    const outerRing = new THREE.Mesh(
+      new THREE.RingGeometry(1.42, 1.44, 72),
+      new THREE.MeshBasicMaterial({ color: 0x2b3142, transparent: true, opacity: 0.75, side: THREE.DoubleSide })
     )
-    ring.rotation.x = -Math.PI / 2
-    ring.position.y = 0.002
-    scene.add(ring)
+    outerRing.rotation.x = -Math.PI / 2
+    outerRing.position.y = 0.002
+    scene.add(outerRing)
+
+    const pulseRingMat = new THREE.MeshBasicMaterial({
+      color: 0xe04a3d,
+      transparent: true,
+      opacity: 0.35,
+      side: THREE.DoubleSide,
+    })
+    const pulseRing = new THREE.Mesh(new THREE.RingGeometry(1.06, 1.078, 72), pulseRingMat)
+    pulseRing.rotation.x = -Math.PI / 2
+    pulseRing.position.y = 0.003
+    scene.add(pulseRing)
 
     const human = new SkinnedHumanRig()
     scene.add(human.root)
@@ -240,6 +275,7 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
 
     let rafId = 0
     let lastNow = performance.now()
+    let elapsed = 0
     let frameCount = 0
 
     const animate = (now: number) => {
@@ -249,22 +285,33 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
       const st = stateRef.current
       if (st.playing) {
         const speed = st.slowMo ? 0.5 : 1
-        st.cycleT = (st.cycleT + (dt / 3200) * speed) % 1
+        st.cycleT = (st.cycleT + (dt / 3100) * speed) % 1
+        elapsed += dt * 0.001
       }
 
       const p = sampleMotion(st.cycleT)
 
+      // Smoothly damp camera orbit + subtle cinematic breathing parallax when not dragging
       st.azimuth += (st.targetAzimuth - st.azimuth) * 0.14
       st.polar += (st.targetPolar - st.polar) * 0.14
+      const sway = st.dragging || !st.playing ? 0 : Math.sin(elapsed * 0.65) * 0.085
 
+      const az = st.azimuth + sway
       const r = st.distance
       camera.position.set(
-        r * Math.sin(st.polar) * Math.sin(st.azimuth),
+        r * Math.sin(st.polar) * Math.sin(az),
         st.targetY + r * Math.cos(st.polar),
-        r * Math.sin(st.polar) * Math.cos(st.azimuth)
+        r * Math.sin(st.polar) * Math.cos(az)
       )
       camera.lookAt(0, st.targetY, 0)
 
+      // Dynamic rep-synced studio crimson accent light & pulsing floor halo ring
+      pulseLight.intensity = 0.45 + 1.15 * p
+      pulseRingMat.opacity = 0.16 + 0.48 * p
+      const ringScale = 0.98 + 0.045 * p
+      pulseRing.scale.set(ringScale, ringScale, 1)
+
+      human.resetTrails(st.rig)
       const pose = sampleExercisePose(st.rig, p)
       human.applyPose(pose)
       human.setMuscleHighlights(st.impacts, p)
@@ -291,6 +338,9 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
       dom.removeEventListener('pointermove', onPointerMove)
       dom.removeEventListener('pointerup', onPointerUp)
       dom.removeEventListener('pointercancel', onPointerUp)
+      envTex.dispose()
+      pmrem.dispose()
+      floorTex.dispose()
       renderer.dispose()
       apparatusSlotRef.current = null
     }
