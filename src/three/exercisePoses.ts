@@ -23,11 +23,12 @@ export interface CameraPreset {
 export function getDefaultCamera(rig: AnimationRig): CameraPreset {
   switch (rig) {
     case 'bench_flat_barbell':
-    case 'bench_incline_db':
     case 'tricep_skullcrusher':
     case 'hip_thrust_barbell':
     case 'core_plank_wheel':
-      return { azimuth: 0.95, polar: 1.25, distance: 2.35, targetY: 0.72 }
+      return { azimuth: 0.95, polar: 1.25, distance: 2.5, targetY: 0.76 }
+    case 'bench_incline_db':
+      return { azimuth: 0.92, polar: 1.26, distance: 2.68, targetY: 0.88 }
     case 'pullup_bodyweight':
     case 'core_hanging_raise':
       return { azimuth: 2.35, polar: 1.32, distance: 3.1, targetY: 1.32 }
@@ -542,21 +543,21 @@ export function sampleExercisePose(rig: AnimationRig, p: number): HumanPose {
       // p=0 bottom hole, p=1 standing top
       const pelvis = lv(v(0, 0.52, -0.24), v(0, 0.94, 0), p)
       const chest = lv(v(0, 0.92, -0.02), v(0, 1.4, 0), p)
-      const lHand = v(-0.34, chest.y + 0.04, chest.z - 0.08)
-      const rHand = v(0.34, chest.y + 0.04, chest.z - 0.08)
+      const lHand = v(-0.42, chest.y + 0.13, chest.z - 0.06)
+      const rHand = v(0.42, chest.y + 0.13, chest.z - 0.06)
       return {
         pelvis,
         chest,
         torsoForward: lv(v(0, -0.32, 0.94), v(0, 0, 1), p),
         lHand,
         rHand,
-        lElbowHint: v(-0.36, chest.y - 0.26, chest.z - 0.16),
-        rElbowHint: v(0.36, chest.y - 0.26, chest.z - 0.16),
+        lElbowHint: v(-0.42, chest.y - 0.24, chest.z - 0.14),
+        rElbowHint: v(0.42, chest.y - 0.24, chest.z - 0.14),
         lFoot: v(-0.22, 0.05, 0.04),
         rFoot: v(0.22, 0.05, 0.04),
         lKneeHint: v(-0.26, 0.54, 0.55),
         rKneeHint: v(0.26, 0.54, 0.55),
-        barbell: { a: v(-0.4, chest.y + 0.06, chest.z - 0.07), b: v(0.4, chest.y + 0.06, chest.z - 0.07), plateRadius: 0.21 },
+        barbell: { a: v(-0.44, chest.y + 0.14, chest.z - 0.06), b: v(0.44, chest.y + 0.14, chest.z - 0.06), plateRadius: 0.21 },
       }
     }
 

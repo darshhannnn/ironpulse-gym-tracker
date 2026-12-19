@@ -32,40 +32,40 @@ function bilateral(
 }
 
 const MUSCLE_REGIONS: MuscleRegionSpec[] = [
-  // Chest (front torso z > 0.03)
-  { id: 'upper_chest', weight: (x, y, z) => (z < 0.01 ? 0 : bilateral(x, y, z, 0.085, 1.43, 0.095, 0.09, 0.05, 0.08)) },
-  { id: 'mid_chest', weight: (x, y, z) => (z < 0.01 ? 0 : bilateral(x, y, z, 0.09, 1.36, 0.115, 0.095, 0.06, 0.08)) },
-  { id: 'lower_chest', weight: (x, y, z) => (z < 0.01 ? 0 : bilateral(x, y, z, 0.085, 1.30, 0.105, 0.085, 0.04, 0.08)) },
+  // Chest (front torso z > 0.02, calibrated to m2m_human.glb height 1.83m)
+  { id: 'upper_chest', weight: (x, y, z) => (z < 0.02 ? 0 : bilateral(x, y, z, 0.08, 1.41, 0.11, 0.115, 0.068, 0.10)) },
+  { id: 'mid_chest', weight: (x, y, z) => (z < 0.02 ? 0 : bilateral(x, y, z, 0.085, 1.33, 0.12, 0.125, 0.08, 0.105)) },
+  { id: 'lower_chest', weight: (x, y, z) => (z < 0.02 ? 0 : bilateral(x, y, z, 0.08, 1.26, 0.11, 0.11, 0.055, 0.095)) },
 
-  // Shoulders (deltoids at |x| ~ 0.21..0.28, y ~ 1.43..1.52)
-  { id: 'front_delts', weight: (x, y, z) => (z < -0.01 ? 0 : bilateral(x, y, z, 0.22, 1.47, 0.055, 0.075, 0.075, 0.065)) },
-  { id: 'side_delts', weight: (x, y, z) => bilateral(x, y, z, 0.25, 1.48, -0.005, 0.08, 0.075, 0.07) },
-  { id: 'rear_delts', weight: (x, y, z) => (z > 0.01 ? 0 : bilateral(x, y, z, 0.22, 1.47, -0.065, 0.075, 0.075, 0.065)) },
+  // Shoulders (deltoids at |x| ~ 0.18..0.28, y ~ 1.40..1.52)
+  { id: 'front_delts', weight: (x, y, z) => (z < -0.02 ? 0 : bilateral(x, y, z, 0.21, 1.44, 0.065, 0.09, 0.085, 0.085)) },
+  { id: 'side_delts', weight: (x, y, z) => bilateral(x, y, z, 0.24, 1.45, 0.0, 0.095, 0.085, 0.085) },
+  { id: 'rear_delts', weight: (x, y, z) => (z > 0.02 ? 0 : bilateral(x, y, z, 0.21, 1.44, -0.065, 0.09, 0.085, 0.085)) },
 
-  // Arms in T-pose: upper arm |x| ~ 0.28..0.54, y ~ 1.42..1.52; forearm |x| ~ 0.54..0.80
-  { id: 'biceps_long', weight: (x, y, z) => (z < -0.01 ? 0 : bilateral(x, y, z, 0.41, 1.47, 0.045, 0.12, 0.065, 0.065)) },
-  { id: 'biceps_short', weight: (x, y, z) => (z < -0.01 ? 0 : bilateral(x, y, z, 0.39, 1.45, 0.045, 0.12, 0.065, 0.065)) },
-  { id: 'triceps_long', weight: (x, y, z) => (z > 0.01 ? 0 : bilateral(x, y, z, 0.40, 1.44, -0.055, 0.12, 0.07, 0.065)) },
-  { id: 'triceps_lateral', weight: (x, y, z) => (z > 0.01 ? 0 : bilateral(x, y, z, 0.42, 1.48, -0.05, 0.12, 0.065, 0.065)) },
-  { id: 'forearms', weight: (x, y, z) => bilateral(x, y, z, 0.65, 1.46, 0.0, 0.13, 0.07, 0.07) },
+  // Arms in T-pose: upper arm |x| ~ 0.27..0.55, y ~ 1.40..1.52; forearm |x| ~ 0.55..0.82
+  { id: 'biceps_long', weight: (x, y, z) => (z < -0.02 ? 0 : bilateral(x, y, z, 0.40, 1.45, 0.05, 0.14, 0.08, 0.08)) },
+  { id: 'biceps_short', weight: (x, y, z) => (z < -0.02 ? 0 : bilateral(x, y, z, 0.38, 1.43, 0.05, 0.14, 0.08, 0.08)) },
+  { id: 'triceps_long', weight: (x, y, z) => (z > 0.02 ? 0 : bilateral(x, y, z, 0.39, 1.43, -0.055, 0.14, 0.085, 0.08)) },
+  { id: 'triceps_lateral', weight: (x, y, z) => (z > 0.02 ? 0 : bilateral(x, y, z, 0.41, 1.46, -0.05, 0.14, 0.08, 0.08)) },
+  { id: 'forearms', weight: (x, y, z) => bilateral(x, y, z, 0.65, 1.45, 0.0, 0.15, 0.085, 0.085) },
 
   // Back (z < -0.01)
-  { id: 'upper_traps', weight: (x, y, z) => bilateral(x, y, z, 0.085, 1.54, -0.035, 0.10, 0.065, 0.085) },
-  { id: 'mid_traps', weight: (x, y, z) => (z > 0 ? 0 : smoothGaussian(x, y - 1.38, z + 0.095, 0.12, 0.11, 0.085)) },
-  { id: 'lats_upper', weight: (x, y, z) => (z > 0.01 ? 0 : bilateral(x, y, z, 0.145, 1.32, -0.065, 0.085, 0.105, 0.09)) },
-  { id: 'lats_lower', weight: (x, y, z) => (z > 0.01 ? 0 : bilateral(x, y, z, 0.12, 1.18, -0.065, 0.085, 0.11, 0.09)) },
-  { id: 'lower_back', weight: (x, y, z) => (z > 0 ? 0 : smoothGaussian(x, y - 1.07, z + 0.08, 0.095, 0.10, 0.08)) },
+  { id: 'upper_traps', weight: (x, y, z) => bilateral(x, y, z, 0.085, 1.52, -0.035, 0.12, 0.08, 0.10) },
+  { id: 'mid_traps', weight: (x, y, z) => (z > 0.01 ? 0 : smoothGaussian(x, y - 1.36, z + 0.09, 0.14, 0.13, 0.10)) },
+  { id: 'lats_upper', weight: (x, y, z) => (z > 0.02 ? 0 : bilateral(x, y, z, 0.14, 1.30, -0.065, 0.10, 0.12, 0.105)) },
+  { id: 'lats_lower', weight: (x, y, z) => (z > 0.02 ? 0 : bilateral(x, y, z, 0.115, 1.16, -0.065, 0.10, 0.125, 0.105)) },
+  { id: 'lower_back', weight: (x, y, z) => (z > 0.01 ? 0 : smoothGaussian(x, y - 1.06, z + 0.08, 0.11, 0.12, 0.095)) },
 
-  // Core (front torso y ~ 1.00..1.28)
-  { id: 'abs', weight: (x, y, z) => (z < 0.01 ? 0 : smoothGaussian(x, y - 1.15, z - 0.10, 0.085, 0.14, 0.08)) },
-  { id: 'obliques', weight: (x, y, z) => bilateral(x, y, z, 0.135, 1.13, 0.02, 0.06, 0.12, 0.09) },
+  // Core (front torso y ~ 0.98..1.26)
+  { id: 'abs', weight: (x, y, z) => (z < 0.01 ? 0 : smoothGaussian(x, y - 1.14, z - 0.10, 0.095, 0.155, 0.095)) },
+  { id: 'obliques', weight: (x, y, z) => bilateral(x, y, z, 0.135, 1.12, 0.02, 0.075, 0.13, 0.10) },
 
   // Glutes & Legs
-  { id: 'glutes', weight: (x, y, z) => (z > 0 ? 0 : bilateral(x, y, z, 0.085, 0.90, -0.095, 0.095, 0.105, 0.095)) },
-  { id: 'quads_outer', weight: (x, y, z) => (z < -0.01 ? 0 : bilateral(x, y, z, 0.145, 0.68, 0.055, 0.08, 0.16, 0.095)) },
-  { id: 'quads_inner', weight: (x, y, z) => (z < -0.01 ? 0 : bilateral(x, y, z, 0.075, 0.65, 0.065, 0.075, 0.15, 0.095)) },
-  { id: 'hamstrings', weight: (x, y, z) => (z > 0.01 ? 0 : bilateral(x, y, z, 0.105, 0.68, -0.065, 0.09, 0.16, 0.095)) },
-  { id: 'calves_back', weight: (x, y, z) => (z > 0.02 ? 0 : bilateral(x, y, z, 0.105, 0.31, -0.055, 0.075, 0.135, 0.085)) },
+  { id: 'glutes', weight: (x, y, z) => (z > 0.01 ? 0 : bilateral(x, y, z, 0.085, 0.90, -0.095, 0.11, 0.115, 0.11)) },
+  { id: 'quads_outer', weight: (x, y, z) => (z < -0.02 ? 0 : bilateral(x, y, z, 0.135, 0.65, 0.06, 0.09, 0.18, 0.105)) },
+  { id: 'quads_inner', weight: (x, y, z) => (z < -0.02 ? 0 : bilateral(x, y, z, 0.07, 0.63, 0.07, 0.085, 0.17, 0.105)) },
+  { id: 'hamstrings', weight: (x, y, z) => (z > 0.02 ? 0 : bilateral(x, y, z, 0.10, 0.66, -0.065, 0.10, 0.18, 0.105)) },
+  { id: 'calves_back', weight: (x, y, z) => (z > 0.02 ? 0 : bilateral(x, y, z, 0.10, 0.30, -0.055, 0.085, 0.15, 0.095)) },
 ]
 
 function createSubtleGrainBump(): THREE.CanvasTexture {
@@ -231,7 +231,17 @@ export class SkinnedHumanRig {
       if (fingerPatterns.some((re) => re.test(name))) {
         const rest = this.restLocalQuats.get(name)
         if (rest) {
-          const curl = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.58)
+          const sign = name.endsWith('_l') ? 1 : -1
+          const curl = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), sign * 0.95)
+          const next = rest.clone().multiply(curl)
+          this.restLocalQuats.set(name, next)
+          bone.quaternion.copy(next)
+        }
+      } else if (/^thumb_0[12]_/.test(name)) {
+        const rest = this.restLocalQuats.get(name)
+        if (rest) {
+          const sign = name.endsWith('_l') ? -1 : 1
+          const curl = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), sign * 0.55)
           const next = rest.clone().multiply(curl)
           this.restLocalQuats.set(name, next)
           bone.quaternion.copy(next)
@@ -328,31 +338,14 @@ export class SkinnedHumanRig {
       .filter((x): x is { spec: MuscleRegionSpec; intensity: 'primary' | 'secondary' } => x !== null)
 
     const glutesActive = active.some((a) => a.muscle === 'glutes')
-    const boost = 0.8 + 0.2 * pulse
+    const boost = 0.86 + 0.22 * pulse
 
-    // Natural warm athletic graphite-stone skin tone (clear against pitch obsidian)
-    const baseR = 0.68
-    const baseG = 0.70
-    const baseB = 0.74
-
-    // Matte black athletic compression shorts
-    const shortR = 0.08
-    const shortG = 0.09
-    const shortB = 0.11
-
-    // Subtle dark training shoes
-    const shoeR = 0.15
-    const shoeG = 0.16
-    const shoeB = 0.19
-
-    // Terracotta-crimson primary & warm amber-coral secondary
-    const priR = 0.96 * boost
-    const priG = 0.25 * boost
-    const priB = 0.20 * boost
-
-    const secR = 0.85 * boost
-    const secG = 0.46 * boost
-    const secB = 0.24 * boost
+    // Convert sRGB hex colors cleanly to Three.js LINEAR RGB so reds stay deep & rich (never washed-out pink!)
+    const baseCol = new THREE.Color(0x9ea5b2)
+    const shortCol = new THREE.Color(0x16181f)
+    const shoeCol = new THREE.Color(0x23262f)
+    const priCol = new THREE.Color(0xe6382b)
+    const secCol = new THREE.Color(0xd9742b)
 
     const pos = this.bindPositions
     const col = this.vertexColors
@@ -363,24 +356,22 @@ export class SkinnedHumanRig {
       const y = pos[i * 3 + 1]
       const z = pos[i * 3 + 2]
 
-      // Base garment/skin color
-      let r = baseR
-      let g = baseG
-      let b = baseB
+      let r = baseCol.r
+      let g = baseCol.g
+      let b = baseCol.b
 
-      // Athletic shorts band (pelvis + upper thigh)
-      const inShorts = y > 0.73 && y < 1.00 && Math.abs(x) < 0.24
+      // Clean athletic compression shorts band (hips + upper thighs)
+      const inShorts = y > 0.77 && y < 1.00 && Math.abs(x) < 0.24
       if (inShorts) {
-        r = shortR
-        g = shortG
-        b = shortB
+        r = shortCol.r
+        g = shortCol.g
+        b = shortCol.b
       } else if (y < 0.085) {
-        r = shoeR
-        g = shoeG
-        b = shoeB
+        r = shoeCol.r
+        g = shoeCol.g
+        b = shoeCol.b
       }
 
-      // Compute primary & secondary muscle weights smoothly
       let pW = 0
       let sW = 0
       for (let k = 0; k < activeRegions.length; k++) {
@@ -393,22 +384,21 @@ export class SkinnedHumanRig {
         }
       }
 
-      // Allow glute highlight to glow through shorts region when glutes are active
       if (inShorts && !glutesActive) {
-        pW *= 0.25
-        sW *= 0.25
+        pW *= 0.15
+        sW *= 0.15
       }
 
-      if (pW > 0.05) {
-        const t = Math.min(1, pW * 1.15)
-        r = r * (1 - t) + priR * t
-        g = g * (1 - t) + priG * t
-        b = b * (1 - t) + priB * t
-      } else if (sW > 0.05) {
-        const t = Math.min(0.85, sW * 0.95)
-        r = r * (1 - t) + secR * t
-        g = g * (1 - t) + secG * t
-        b = b * (1 - t) + secB * t
+      if (pW > 0.06) {
+        const t = Math.min(1, pW * 1.45)
+        r = r * (1 - t) + priCol.r * boost * t
+        g = g * (1 - t) + priCol.g * boost * t
+        b = b * (1 - t) + priCol.b * boost * t
+      } else if (sW > 0.06) {
+        const t = Math.min(0.9, sW * 1.15)
+        r = r * (1 - t) + secCol.r * boost * t
+        g = g * (1 - t) + secCol.g * boost * t
+        b = b * (1 - t) + secCol.b * boost * t
       }
 
       col[i * 3] = Math.min(1, r)
