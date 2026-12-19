@@ -372,6 +372,7 @@ button {
 .ex-index {
   width: 22px;
   height: 22px;
+  border: none;
   border-radius: 6px;
   background: var(--surface);
   color: var(--text-muted);
@@ -380,6 +381,12 @@ button {
   display: grid;
   place-items: center;
   flex-shrink: 0;
+  padding: 0;
+}
+
+.ex-index:hover {
+  background: var(--border-strong);
+  color: var(--text);
 }
 
 .ex-item.active .ex-index {
@@ -491,7 +498,7 @@ button {
   overflow: hidden;
   background: #07080b;
   border: 1px solid var(--border);
-  height: 320px;
+  height: 380px;
   position: relative;
   cursor: grab;
 }
@@ -658,8 +665,8 @@ button {
   background: #07080b;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 14px 6px 10px;
-  height: 320px;
+  padding: 16px 6px 12px;
+  height: 380px;
   align-items: center;
 }
 
@@ -672,7 +679,7 @@ button {
 
 .anatomy-svg {
   width: 100%;
-  max-height: 255px;
+  max-height: 300px;
 }
 
 .anatomy-caption {
