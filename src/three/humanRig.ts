@@ -96,6 +96,70 @@ function orientSegment(
   group.quaternion.setFromRotationMatrix(mat)
 }
 
+/** Generates procedural ecorche anatomical muscle-fiber striation diffuse + bump textures */
+function createEcorcheTextures(): { fiberMap: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } {
+  const size = 256
+  const diffCanvas = document.createElement('canvas')
+  diffCanvas.width = size
+  diffCanvas.height = size
+  const dCtx = diffCanvas.getContext('2d')!
+
+  const bumpCanvas = document.createElement('canvas')
+  bumpCanvas.width = size
+  bumpCanvas.height = size
+  const bCtx = bumpCanvas.getContext('2d')!
+
+  // Base neutral tone (tinted by material.color)
+  dCtx.fillStyle = '#c8ccd4'
+  dCtx.fillRect(0, 0, size, size)
+  bCtx.fillStyle = '#808080'
+  bCtx.fillRect(0, 0, size, size)
+
+  // Draw fine longitudinal muscle fiber striations with subtle organic wave
+  for (let x = 0; x < size; x += 3) {
+    const shade = 155 + Math.round(Math.sin(x * 0.42) * 32 + Math.cos(x * 1.15) * 18)
+    const bump = 110 + Math.round(Math.sin(x * 0.42) * 55 + Math.cos(x * 1.15) * 35)
+    dCtx.strokeStyle = `rgb(${shade}, ${shade}, ${shade + 4})`
+    dCtx.lineWidth = 2
+    dCtx.beginPath()
+    dCtx.moveTo(x, 0)
+    dCtx.bezierCurveTo(x + 2, size * 0.33, x - 2, size * 0.66, x, size)
+    dCtx.stroke()
+
+    bCtx.strokeStyle = `rgb(${bump}, ${bump}, ${bump})`
+    bCtx.lineWidth = 2
+    bCtx.beginPath()
+    bCtx.moveTo(x, 0)
+    bCtx.bezierCurveTo(x + 2, size * 0.33, x - 2, size * 0.66, x, size)
+    bCtx.stroke()
+  }
+
+  // Pale silvery-white tendon/fascia bands at top & bottom muscle insertions
+  const topTendon = dCtx.createLinearGradient(0, 0, 0, size * 0.16)
+  topTendon.addColorStop(0, 'rgba(236, 239, 244, 0.72)')
+  topTendon.addColorStop(1, 'rgba(236, 239, 244, 0)')
+  dCtx.fillStyle = topTendon
+  dCtx.fillRect(0, 0, size, size * 0.16)
+
+  const botTendon = dCtx.createLinearGradient(0, size * 0.84, 0, size)
+  botTendon.addColorStop(0, 'rgba(236, 239, 244, 0)')
+  botTendon.addColorStop(1, 'rgba(236, 239, 244, 0.72)')
+  dCtx.fillStyle = botTendon
+  dCtx.fillRect(0, size * 0.84, size, size * 0.16)
+
+  const fiberMap = new THREE.CanvasTexture(diffCanvas)
+  fiberMap.wrapS = THREE.RepeatWrapping
+  fiberMap.wrapT = THREE.RepeatWrapping
+  fiberMap.repeat.set(2, 1)
+
+  const bumpMap = new THREE.CanvasTexture(bumpCanvas)
+  bumpMap.wrapS = THREE.RepeatWrapping
+  bumpMap.wrapT = THREE.RepeatWrapping
+  bumpMap.repeat.set(2, 1)
+
+  return { fiberMap, bumpMap }
+}
+
 export class Human3DRig {
   public root = new THREE.Group()
   private muscleMeshes = new Map<MuscleId, THREE.Mesh[]>()
@@ -144,17 +208,35 @@ export class Human3DRig {
 
   private bodyMat: THREE.MeshStandardMaterial
   private jointMat: THREE.MeshStandardMaterial
+  private shortsMat: THREE.MeshStandardMaterial
+  private fiberMap: THREE.CanvasTexture
+  private fiberBump: THREE.CanvasTexture
 
   constructor() {
+    const { fiberMap, bumpMap } = createEcorcheTextures()
+    this.fiberMap = fiberMap
+    this.fiberBump = bumpMap
+
     this.bodyMat = new THREE.MeshStandardMaterial({
-      color: 0x8a93a2,
-      roughness: 0.46,
-      metalness: 0.14,
+      color: 0xa2a9b5,
+      map: this.fiberMap,
+      bumpMap: this.fiberBump,
+      bumpScale: 0.012,
+      roughness: 0.56,
+      metalness: 0.08,
     })
     this.jointMat = new THREE.MeshStandardMaterial({
-      color: 0x9ca5b4,
-      roughness: 0.42,
-      metalness: 0.16,
+      color: 0xb4bac4,
+      map: this.fiberMap,
+      bumpMap: this.fiberBump,
+      bumpScale: 0.008,
+      roughness: 0.52,
+      metalness: 0.08,
+    })
+    this.shortsMat = new THREE.MeshStandardMaterial({
+      color: 0x12141a,
+      roughness: 0.88,
+      metalness: 0.04,
     })
 
     const makeJoint = (r: number) => {
@@ -185,11 +267,14 @@ export class Human3DRig {
     let mat = this.muscleMaterials.get(id)
     if (!mat) {
       mat = new THREE.MeshStandardMaterial({
-        color: 0x475269,
+        color: 0xa8afb9,
+        map: this.fiberMap,
+        bumpMap: this.fiberBump,
+        bumpScale: 0.016,
         emissive: 0x000000,
         emissiveIntensity: 0,
-        roughness: 0.45,
-        metalness: 0.1,
+        roughness: 0.52,
+        metalness: 0.06,
       })
       this.muscleMaterials.set(id, mat)
     }
@@ -217,9 +302,9 @@ export class Human3DRig {
   }
 
   private buildAnatomy() {
-    // 1. PELVIS + GLUTES
-    const pelvisCore = new THREE.Mesh(new THREE.SphereGeometry(0.14, 20, 16), this.bodyMat)
-    pelvisCore.scale.set(1.22, 0.72, 0.85)
+    // 1. PELVIS (Matte Black Compression Shorts) + GLUTES
+    const pelvisCore = new THREE.Mesh(new THREE.SphereGeometry(0.144, 20, 16), this.shortsMat)
+    pelvisCore.scale.set(1.24, 0.78, 0.88)
     pelvisCore.castShadow = true
     this.pelvisGroup.add(pelvisCore)
 
@@ -471,17 +556,23 @@ export class Human3DRig {
     this.muscleMaterials.forEach((mat, id) => {
       const imp = impactMap.get(id)
       if (!imp) {
-        mat.color.setHex(0x959fae)
-        mat.emissive.setHex(0x000000)
-        mat.emissiveIntensity = 0
+        if (id === 'glutes') {
+          mat.color.setHex(0x16181f)
+          mat.emissive.setHex(0x000000)
+          mat.emissiveIntensity = 0
+        } else {
+          mat.color.setHex(0xa8afb9)
+          mat.emissive.setHex(0x000000)
+          mat.emissiveIntensity = 0
+        }
       } else if (imp.intensity === 'primary') {
-        mat.color.setHex(0xff3b5c)
-        mat.emissive.setHex(0xff2e52)
-        mat.emissiveIntensity = 0.52 * glow
+        mat.color.setHex(0xe04a3d)
+        mat.emissive.setHex(0xb82c20)
+        mat.emissiveIntensity = 0.42 * glow
       } else {
-        mat.color.setHex(0xf59e0b)
-        mat.emissive.setHex(0xd97706)
-        mat.emissiveIntensity = 0.28 * glow
+        mat.color.setHex(0xc46b4b)
+        mat.emissive.setHex(0x8c3c24)
+        mat.emissiveIntensity = 0.24 * glow
       }
     })
   }

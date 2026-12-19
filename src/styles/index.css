@@ -11,8 +11,8 @@
 
   --accent: #f8fafc;
   --accent-ink: #060709;
-  --primary: #ff3b5c;
-  --secondary: #f59e0b;
+  --primary: #e04a3d;
+  --secondary: #c46b4b;
   --success: #22c55e;
 
   --radius: 12px;
@@ -498,6 +498,77 @@ button {
 
 .animator-stage-3d:active {
   cursor: grabbing;
+}
+
+.motion-stage,
+.split-stage {
+  cursor: default;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #0d0f12;
+}
+
+.motion-viewport {
+  position: relative;
+  height: 100%;
+  aspect-ratio: 8 / 9;
+  overflow: hidden;
+  max-width: 100%;
+}
+
+.motion-half {
+  position: absolute;
+  top: 0;
+  width: 200%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+  pointer-events: none;
+}
+
+.start-half {
+  left: 0;
+}
+
+.peak-half {
+  left: -100%;
+  will-change: opacity;
+}
+
+.split-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.phase-chip {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: rgba(6, 7, 9, 0.72);
+  border: 1px solid var(--border);
+  padding: 2px 8px;
+  border-radius: 99px;
+  pointer-events: none;
+}
+
+.motion-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2.5px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.motion-bar > div {
+  height: 100%;
+  background: var(--primary);
 }
 
 .three-canvas-host {

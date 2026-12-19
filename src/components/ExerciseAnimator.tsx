@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { Pause, Play } from 'lucide-react'
 import { AnimationRig, MuscleImpact } from '../types/workout'
+import { STUDIO_MOTION_VISUALS } from '../data/motionVisuals'
 import { Human3DRig } from '../three/humanRig'
 import { buildApparatus } from '../three/gymApparatus'
 import { getDefaultCamera, sampleExercisePose } from '../three/exercisePoses'
@@ -15,12 +16,13 @@ interface ExerciseAnimatorProps {
 }
 
 type AnglePreset = '3/4' | 'Front' | 'Side' | 'Back'
+type VisualMode = 'motion' | 'split' | '3d'
 
 function sampleMotion(cycleT: number): number {
   const ease = (x: number) => 0.5 - 0.5 * Math.cos(Math.PI * x)
   if (cycleT < 0.34) return ease(cycleT / 0.34)
-  if (cycleT < 0.46) return 1
-  if (cycleT < 0.88) return 1 - ease((cycleT - 0.46) / 0.42)
+  if (cycleT < 0.48) return 1
+  if (cycleT < 0.86) return 1 - ease((cycleT - 0.48) / 0.38)
   return 0
 }
 
@@ -31,13 +33,45 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
   impacts,
   onPulse,
 }) => {
-  const containerRef = useRef<HTMLDivElement | null>(null)
+  const studioImg = STUDIO_MOTION_VISUALS[rig]
+  const [mode, setMode] = useState<VisualMode>(studioImg ? 'motion' : '3d')
   const [playing, setPlaying] = useState(true)
   const [slowMo, setSlowMo] = useState(false)
   const [activeAngle, setActiveAngle] = useState<AnglePreset>('3/4')
   const [webglError, setWebglError] = useState(false)
+  const [motionP, setMotionP] = useState(0)
 
-  // Mutable refs shared with the single 60fps Three.js loop
+  const containerRef = useRef<HTMLDivElement | null>(null)
+  const pulseCbRef = useRef(onPulse)
+  pulseCbRef.current = onPulse
+
+  // Automatically pick photorealistic motion when available, else 3D ecorche
+  useEffect(() => {
+    setMode(STUDIO_MOTION_VISUALS[rig] ? 'motion' : '3d')
+  }, [rig])
+
+  // Smooth RAF loop for Photorealistic Motion Player (when in 'motion' mode)
+  useEffect(() => {
+    if (mode !== 'motion' || !studioImg) return
+    if (!playing) return
+    let rafId = 0
+    let lastNow = performance.now()
+    let cycleT = 0
+    const tick = (now: number) => {
+      const dt = Math.min(80, now - lastNow)
+      lastNow = now
+      const speed = slowMo ? 0.5 : 1
+      cycleT = (cycleT + (dt / 3200) * speed) % 1
+      const p = sampleMotion(cycleT)
+      setMotionP(p)
+      pulseCbRef.current?.(p)
+      rafId = requestAnimationFrame(tick)
+    }
+    rafId = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(rafId)
+  }, [mode, studioImg, playing, slowMo])
+
+  // Mutable refs for 3D Three.js loop
   const stateRef = useRef({
     rig,
     impacts,
@@ -54,9 +88,6 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
     lastX: 0,
     lastY: 0,
   })
-  const pulseCbRef = useRef(onPulse)
-  pulseCbRef.current = onPulse
-
   const apparatusSlotRef = useRef<THREE.Group | null>(null)
   const currentRigRef = useRef<AnimationRig | null>(null)
 
@@ -72,7 +103,6 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
     stateRef.current.impacts = impacts
   }, [impacts])
 
-  // Swap 3D apparatus & reset ideal camera angle whenever exercise variation changes
   useEffect(() => {
     stateRef.current.rig = rig
     const cam = getDefaultCamera(rig)
@@ -92,7 +122,9 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
     }
   }, [rig])
 
+  // Mount Three.js renderer only when in '3d' mode
   useEffect(() => {
+    if (mode !== '3d') return
     const el = containerRef.current
     if (!el) return
 
@@ -109,7 +141,7 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = THREE.PCFSoftShadowMap
     renderer.toneMapping = THREE.ACESFilmicToneMapping
-    renderer.toneMappingExposure = 1.2
+    renderer.toneMappingExposure = 1.18
     el.innerHTML = ''
     el.appendChild(renderer.domElement)
 
@@ -118,7 +150,6 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
 
     const camera = new THREE.PerspectiveCamera(36, 1.4, 0.1, 30)
 
-    // High-contrast Studio 3-Point Lighting on Pitch-Obsidian Backdrop
     const hemi = new THREE.HemisphereLight(0xf1f5f9, 0x14161c, 0.85)
     scene.add(hemi)
 
@@ -145,7 +176,6 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
     fillLight.position.set(-2.5, 1.8, 2.5)
     scene.add(fillLight)
 
-    // Subtle Dark Matte Studio Floor Disc + Rim Ring
     const floorMat = new THREE.MeshStandardMaterial({
       color: 0x0e1015,
       roughness: 0.92,
@@ -164,7 +194,6 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
     ring.position.y = 0.002
     scene.add(ring)
 
-    // 3D Human Rig + Equipment Apparatus Slot
     const human = new Human3DRig()
     scene.add(human.root)
 
@@ -174,7 +203,6 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
     apparatusSlotRef.current = apparatusSlot
     scene.add(apparatusSlot)
 
-    // Initial camera values
     const initCam = getDefaultCamera(stateRef.current.rig)
     stateRef.current.azimuth = initCam.azimuth
     stateRef.current.polar = initCam.polar
@@ -185,7 +213,7 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
 
     const resize = () => {
       const w = el.clientWidth || 420
-      const h = el.clientHeight || 300
+      const h = el.clientHeight || 320
       camera.aspect = w / h
       camera.updateProjectionMatrix()
       renderer.setSize(w, h, false)
@@ -194,7 +222,6 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
     const ro = new ResizeObserver(resize)
     ro.observe(el)
 
-    // Pointer drag-to-orbit handlers
     const dom = renderer.domElement
     dom.style.width = '100%'
     dom.style.height = '100%'
@@ -233,7 +260,6 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
     dom.addEventListener('pointerup', onPointerUp)
     dom.addEventListener('pointercancel', onPointerUp)
 
-    // Main 60fps Render Loop
     let rafId = 0
     let lastNow = performance.now()
     let frameCount = 0
@@ -250,7 +276,6 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
 
       const p = sampleMotion(st.cycleT)
 
-      // Smoothly damp camera orbit
       st.azimuth += (st.targetAzimuth - st.azimuth) * 0.14
       st.polar += (st.targetPolar - st.polar) * 0.14
 
@@ -262,12 +287,10 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
       )
       camera.lookAt(0, st.targetY, 0)
 
-      // Update 3D Human Pose & Glowing Muscles
       const pose = sampleExercisePose(st.rig, p)
       human.applyPose(pose)
       human.setMuscleHighlights(st.impacts, p)
 
-      // Throttle React pulse callback slightly (~15Hz) so parent MuscleMap pulses smoothly without excessive re-renders
       frameCount++
       if (frameCount % 4 === 0) {
         pulseCbRef.current?.(p)
@@ -287,8 +310,9 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
       dom.removeEventListener('pointerup', onPointerUp)
       dom.removeEventListener('pointercancel', onPointerUp)
       renderer.dispose()
+      apparatusSlotRef.current = null
     }
-  }, [])
+  }, [mode])
 
   const setCameraPreset = (preset: AnglePreset) => {
     setActiveAngle(preset)
@@ -310,51 +334,121 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
 
   return (
     <div className="demo-wrap">
-      <div
-        className="animator-stage-3d"
-        role="img"
-        aria-label={`Interactive 3D human form demonstration of ${variationName}`}
-      >
-        {webglError ? (
-          <div className="webgl-fallback">3D view requires WebGL support.</div>
-        ) : (
-          <div ref={containerRef} className="three-canvas-host" />
-        )}
-        <div className="stage-caption">{gripOrAngle}</div>
-      </div>
+      {mode === 'motion' && studioImg ? (
+        <div
+          className="animator-stage-3d motion-stage"
+          role="img"
+          aria-label={`Anatomical motion visual of ${variationName}`}
+        >
+          <div className="motion-viewport">
+            <img
+              src={studioImg}
+              alt=""
+              className="motion-half start-half"
+              draggable={false}
+            />
+            <img
+              src={studioImg}
+              alt=""
+              className="motion-half peak-half"
+              style={{ opacity: motionP }}
+              draggable={false}
+            />
+          </div>
+          <div className="stage-caption">{gripOrAngle}</div>
+          <div className="phase-chip">{motionP > 0.55 ? 'Peak' : 'Start'}</div>
+          <div className="motion-bar">
+            <div style={{ width: `${Math.round(motionP * 100)}%` }} />
+          </div>
+        </div>
+      ) : mode === 'split' && studioImg ? (
+        <div className="animator-stage-3d split-stage">
+          <img
+            src={studioImg}
+            alt={`${variationName} start and peak form`}
+            className="split-img"
+          />
+          <div className="stage-caption">{gripOrAngle}</div>
+        </div>
+      ) : (
+        <div
+          className="animator-stage-3d"
+          role="img"
+          aria-label={`Interactive 3D human form demonstration of ${variationName}`}
+        >
+          {webglError ? (
+            <div className="webgl-fallback">3D view requires WebGL support.</div>
+          ) : (
+            <div ref={containerRef} className="three-canvas-host" />
+          )}
+          <div className="stage-caption">{gripOrAngle}</div>
+        </div>
+      )}
 
       <div className="camera-bar">
-        <div className="angle-pills" role="group" aria-label="Camera angle">
-          {(['3/4', 'Front', 'Side', 'Back'] as const).map((preset) => (
-            <button
-              key={preset}
-              type="button"
-              className={`angle-btn ${activeAngle === preset ? 'active' : ''}`}
-              onClick={() => setCameraPreset(preset)}
-            >
-              {preset}
-            </button>
-          ))}
-        </div>
+        {studioImg ? (
+          <div className="angle-pills" role="group" aria-label="Visual mode">
+            {(['motion', 'split', '3d'] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                className={`angle-btn ${mode === m ? 'active' : ''}`}
+                onClick={() => setMode(m)}
+              >
+                {m === 'motion' ? 'Motion' : m === 'split' ? 'Start / Peak' : '3D'}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="angle-pills" role="group" aria-label="Camera angle">
+            {(['3/4', 'Front', 'Side', 'Back'] as const).map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                className={`angle-btn ${activeAngle === preset ? 'active' : ''}`}
+                onClick={() => setCameraPreset(preset)}
+              >
+                {preset}
+              </button>
+            ))}
+          </div>
+        )}
 
-        <div className="animator-controls">
-          <button
-            type="button"
-            className={`icon-pill-btn ${slowMo ? 'active' : ''}`}
-            onClick={() => setSlowMo((s) => !s)}
-            title="Slow motion"
-          >
-            {slowMo ? '0.5×' : '1×'}
-          </button>
-          <button
-            type="button"
-            className="icon-pill-btn"
-            onClick={() => setPlaying((v) => !v)}
-            aria-label={playing ? 'Pause' : 'Play'}
-          >
-            {playing ? <Pause size={13} /> : <Play size={13} />}
-          </button>
-        </div>
+        {mode === '3d' && studioImg && (
+          <div className="angle-pills" role="group" aria-label="Camera angle">
+            {(['3/4', 'Front', 'Side', 'Back'] as const).map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                className={`angle-btn ${activeAngle === preset ? 'active' : ''}`}
+                onClick={() => setCameraPreset(preset)}
+              >
+                {preset}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {mode !== 'split' && (
+          <div className="animator-controls">
+            <button
+              type="button"
+              className={`icon-pill-btn ${slowMo ? 'active' : ''}`}
+              onClick={() => setSlowMo((s) => !s)}
+              title="Slow motion"
+            >
+              {slowMo ? '0.5×' : '1×'}
+            </button>
+            <button
+              type="button"
+              className="icon-pill-btn"
+              onClick={() => setPlaying((v) => !v)}
+              aria-label={playing ? 'Pause' : 'Play'}
+            >
+              {playing ? <Pause size={13} /> : <Play size={13} />}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   )

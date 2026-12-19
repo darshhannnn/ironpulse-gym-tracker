@@ -21,13 +21,13 @@ export const MuscleMap: React.FC<MuscleMapProps> = ({ impacts, pulsePhase = 0.6 
   const getStyle = (id: MuscleId) => {
     const impact = impactMap.get(id)
     if (!impact) {
-      return { fill: '#2B2F3A', stroke: '#424857', fillOpacity: 0.92 }
+      return { fill: '#4A505E', stroke: '#6A7182', fillOpacity: 0.9 }
     }
-    const pulse = 0.82 + 0.18 * pulsePhase
+    const pulse = 0.84 + 0.16 * pulsePhase
     if (impact.intensity === 'primary') {
-      return { fill: '#FF3B5C', stroke: '#FF9EB0', fillOpacity: pulse }
+      return { fill: '#E04A3D', stroke: '#F59E92', fillOpacity: pulse }
     }
-    return { fill: '#F59E0B', stroke: '#FCD34D', fillOpacity: 0.75 * pulse }
+    return { fill: '#C46B4B', stroke: '#E5A286', fillOpacity: 0.78 * pulse }
   }
 
   const renderMuscle = (id: MuscleId, d: string) => {
