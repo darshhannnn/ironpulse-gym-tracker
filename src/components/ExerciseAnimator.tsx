@@ -119,25 +119,26 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = THREE.PCFSoftShadowMap
     renderer.toneMapping = THREE.ACESFilmicToneMapping
-    renderer.toneMappingExposure = 1.2
+    renderer.toneMappingExposure = 0.96
     el.innerHTML = ''
     el.appendChild(renderer.domElement)
 
     const scene = new THREE.Scene()
     scene.fog = new THREE.Fog(0x060709, 5.2, 10.5)
 
-    // Real softbox studio reflections for chrome barbells, steel frames, and sculpted skin
+    // Subtle softbox studio reflections (kept dark & moody so chrome gleams without washing out obsidian)
     const pmrem = new THREE.PMREMGenerator(renderer)
     const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
     scene.environment = envTex
+    scene.environmentIntensity = 0.28
 
     const camera = new THREE.PerspectiveCamera(36, 1.4, 0.1, 30)
 
-    // Dramatic Cinematic 4-Point Studio Lighting
-    const hemi = new THREE.HemisphereLight(0xdbeafe, 0x0b0d12, 0.55)
+    // Dramatic Low-Key 4-Point Studio Lighting on Obsidian Black
+    const hemi = new THREE.HemisphereLight(0xcbd5e1, 0x07080b, 0.35)
     scene.add(hemi)
 
-    const keyLight = new THREE.DirectionalLight(0xfff7ed, 2.1)
+    const keyLight = new THREE.DirectionalLight(0xfff5eb, 1.35)
     keyLight.position.set(2.6, 5.2, 3.0)
     keyLight.castShadow = true
     keyLight.shadow.mapSize.width = 1024
@@ -152,25 +153,25 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
     keyLight.shadow.bias = -0.0004
     scene.add(keyLight)
 
-    // Crisp cool-ice rim light carving a razor silhouette against pitch obsidian
-    const rimLight = new THREE.DirectionalLight(0x93c5fd, 1.85)
+    // Crisp cool-blue rim light carving an eye-catching edge outline against jet black
+    const rimLight = new THREE.DirectionalLight(0x60a5fa, 1.3)
     rimLight.position.set(-3.2, 3.4, -3.0)
     scene.add(rimLight)
 
-    // Dynamic warm crimson accent light that swells softly on Peak Contraction
-    const pulseLight = new THREE.PointLight(0xff3b2f, 0.8, 4.5, 1.8)
+    // Dynamic warm crimson accent light that swells vividly on Peak Contraction
+    const pulseLight = new THREE.PointLight(0xff2e24, 0.9, 4.5, 1.6)
     pulseLight.position.set(0.9, 1.35, 1.1)
     scene.add(pulseLight)
 
-    // Procedural radial spotlight studio floor fading smoothly into pitch obsidian
+    // Deep obsidian radial spotlight studio floor fading seamlessly into #060709
     const floorCanvas = document.createElement('canvas')
     floorCanvas.width = 512
     floorCanvas.height = 512
     const fCtx = floorCanvas.getContext('2d')!
-    const grad = fCtx.createRadialGradient(256, 256, 12, 256, 256, 256)
-    grad.addColorStop(0, '#232836')
-    grad.addColorStop(0.45, '#13161e')
-    grad.addColorStop(0.8, '#090a0e')
+    const grad = fCtx.createRadialGradient(256, 256, 10, 256, 256, 256)
+    grad.addColorStop(0, '#141720')
+    grad.addColorStop(0.45, '#0b0d12')
+    grad.addColorStop(0.78, '#07080b')
     grad.addColorStop(1, '#060709')
     fCtx.fillStyle = grad
     fCtx.fillRect(0, 0, 512, 512)
@@ -178,31 +179,31 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
 
     const floorMat = new THREE.MeshStandardMaterial({
       map: floorTex,
-      roughness: 0.48,
-      metalness: 0.25,
-      envMapIntensity: 0.6,
+      roughness: 0.72,
+      metalness: 0.12,
+      envMapIntensity: 0.14,
     })
     const floor = new THREE.Mesh(new THREE.CircleGeometry(3.2, 64), floorMat)
     floor.rotation.x = -Math.PI / 2
     floor.receiveShadow = true
     scene.add(floor)
 
-    // Sleek dual concentric athletic floor halo rings (inner crimson pulse + outer graphite)
+    // Sleek dual concentric athletic floor halo rings (inner glowing crimson + subtle outer ring)
     const outerRing = new THREE.Mesh(
-      new THREE.RingGeometry(1.42, 1.44, 72),
-      new THREE.MeshBasicMaterial({ color: 0x2b3142, transparent: true, opacity: 0.75, side: THREE.DoubleSide })
+      new THREE.RingGeometry(1.42, 1.438, 72),
+      new THREE.MeshBasicMaterial({ color: 0x262b38, transparent: true, opacity: 0.65, side: THREE.DoubleSide })
     )
     outerRing.rotation.x = -Math.PI / 2
     outerRing.position.y = 0.002
     scene.add(outerRing)
 
     const pulseRingMat = new THREE.MeshBasicMaterial({
-      color: 0xe04a3d,
+      color: 0xff3b30,
       transparent: true,
-      opacity: 0.35,
+      opacity: 0.45,
       side: THREE.DoubleSide,
     })
-    const pulseRing = new THREE.Mesh(new THREE.RingGeometry(1.06, 1.078, 72), pulseRingMat)
+    const pulseRing = new THREE.Mesh(new THREE.RingGeometry(1.06, 1.08, 72), pulseRingMat)
     pulseRing.rotation.x = -Math.PI / 2
     pulseRing.position.y = 0.003
     scene.add(pulseRing)

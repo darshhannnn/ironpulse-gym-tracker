@@ -215,14 +215,14 @@ export class SkinnedHumanRig {
             color: 0xffffff,
             vertexColors: true,
             bumpMap: bump,
-            bumpScale: 0.005,
-            roughness: 0.44,
-            metalness: 0.12,
-            envMapIntensity: 0.9,
+            bumpScale: 0.006,
+            roughness: 0.52,
+            metalness: 0.08,
+            envMapIntensity: 0.35,
             side: THREE.FrontSide,
           })
 
-          // Dynamic subsurface crimson muscle radiance + crisp Fresnel rim glow
+          // Vivid dynamic subsurface crimson muscle radiance + crisp cool Fresnel rim
           mat.onBeforeCompile = (shader) => {
             shader.uniforms.uPulse = this.pulseUniform
             shader.fragmentShader =
@@ -230,11 +230,11 @@ export class SkinnedHumanRig {
               shader.fragmentShader.replace(
                 '#include <emissivemap_fragment>',
                 `#include <emissivemap_fragment>
-                float muscleHeat = clamp((vColor.r - vColor.b) * 1.45, 0.0, 1.0);
-                vec3 heatColor = mix(vec3(1.0, 0.45, 0.15), vec3(1.0, 0.16, 0.12), smoothstep(0.45, 0.85, muscleHeat));
-                totalEmissiveRadiance += heatColor * muscleHeat * (0.28 + 0.72 * uPulse);
-                float rimFactor = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.6);
-                totalEmissiveRadiance += vec3(0.24, 0.34, 0.48) * rimFactor * 0.42;`
+                float muscleHeat = clamp((vColor.r - vColor.b) * 1.6, 0.0, 1.0);
+                vec3 heatColor = mix(vec3(1.0, 0.42, 0.12), vec3(1.0, 0.14, 0.10), smoothstep(0.4, 0.85, muscleHeat));
+                totalEmissiveRadiance += heatColor * muscleHeat * (0.48 + 0.92 * uPulse);
+                float rimFactor = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.8);
+                totalEmissiveRadiance += vec3(0.22, 0.34, 0.52) * rimFactor * 0.48;`
               )
           }
 
@@ -422,12 +422,12 @@ export class SkinnedHumanRig {
     const glutesActive = active.some((a) => a.muscle === 'glutes')
     const boost = 0.86 + 0.22 * pulse
 
-    // Convert sRGB hex colors cleanly to Three.js LINEAR RGB so reds stay deep & rich (never washed-out pink!)
-    const baseCol = new THREE.Color(0x9ea5b2)
-    const shortCol = new THREE.Color(0x16181f)
-    const shoeCol = new THREE.Color(0x23262f)
-    const priCol = new THREE.Color(0xe6382b)
-    const secCol = new THREE.Color(0xd9742b)
+    // Rich sculpted graphite-silver body so dark obsidian studio stays moody & glowing crimson pops vividly
+    const baseCol = new THREE.Color(0x7c8494)
+    const shortCol = new THREE.Color(0x111319)
+    const shoeCol = new THREE.Color(0x1c1f27)
+    const priCol = new THREE.Color(0xff2e22)
+    const secCol = new THREE.Color(0xe57a28)
 
     const pos = this.bindPositions
     const col = this.vertexColors
