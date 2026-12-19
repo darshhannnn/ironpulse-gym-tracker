@@ -16,13 +16,13 @@ interface ExerciseAnimatorProps {
 }
 
 type AnglePreset = '3/4' | 'Front' | 'Side' | 'Back'
-type VisualMode = 'motion' | 'split' | '3d'
+type ViewMode = 'live' | 'ref'
 
 function sampleMotion(cycleT: number): number {
   const ease = (x: number) => 0.5 - 0.5 * Math.cos(Math.PI * x)
   if (cycleT < 0.34) return ease(cycleT / 0.34)
-  if (cycleT < 0.48) return 1
-  if (cycleT < 0.86) return 1 - ease((cycleT - 0.48) / 0.38)
+  if (cycleT < 0.46) return 1
+  if (cycleT < 0.88) return 1 - ease((cycleT - 0.46) / 0.42)
   return 0
 }
 
@@ -33,45 +33,18 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
   impacts,
   onPulse,
 }) => {
-  const studioImg = STUDIO_MOTION_VISUALS[rig]
-  const [mode, setMode] = useState<VisualMode>(studioImg ? 'motion' : '3d')
+  const studioRef = STUDIO_MOTION_VISUALS[rig]
+  const [viewMode, setViewMode] = useState<ViewMode>('live')
   const [playing, setPlaying] = useState(true)
   const [slowMo, setSlowMo] = useState(false)
   const [activeAngle, setActiveAngle] = useState<AnglePreset>('3/4')
   const [webglError, setWebglError] = useState(false)
-  const [motionP, setMotionP] = useState(0)
 
   const containerRef = useRef<HTMLDivElement | null>(null)
+  const progressBarRef = useRef<HTMLDivElement | null>(null)
   const pulseCbRef = useRef(onPulse)
   pulseCbRef.current = onPulse
 
-  // Automatically pick photorealistic motion when available, else 3D ecorche
-  useEffect(() => {
-    setMode(STUDIO_MOTION_VISUALS[rig] ? 'motion' : '3d')
-  }, [rig])
-
-  // Smooth RAF loop for Photorealistic Motion Player (when in 'motion' mode)
-  useEffect(() => {
-    if (mode !== 'motion' || !studioImg) return
-    if (!playing) return
-    let rafId = 0
-    let lastNow = performance.now()
-    let cycleT = 0
-    const tick = (now: number) => {
-      const dt = Math.min(80, now - lastNow)
-      lastNow = now
-      const speed = slowMo ? 0.5 : 1
-      cycleT = (cycleT + (dt / 3200) * speed) % 1
-      const p = sampleMotion(cycleT)
-      setMotionP(p)
-      pulseCbRef.current?.(p)
-      rafId = requestAnimationFrame(tick)
-    }
-    rafId = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(rafId)
-  }, [mode, studioImg, playing, slowMo])
-
-  // Mutable refs for 3D Three.js loop
   const stateRef = useRef({
     rig,
     impacts,
@@ -90,6 +63,11 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
   })
   const apparatusSlotRef = useRef<THREE.Group | null>(null)
   const currentRigRef = useRef<AnimationRig | null>(null)
+
+  // Always default to continuous 60fps Live 3D Motion when changing exercise
+  useEffect(() => {
+    setViewMode('live')
+  }, [rig])
 
   useEffect(() => {
     stateRef.current.playing = playing
@@ -122,9 +100,8 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
     }
   }, [rig])
 
-  // Mount Three.js renderer only when in '3d' mode
   useEffect(() => {
-    if (mode !== '3d') return
+    if (viewMode !== 'live') return
     const el = containerRef.current
     if (!el) return
 
@@ -141,7 +118,7 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = THREE.PCFSoftShadowMap
     renderer.toneMapping = THREE.ACESFilmicToneMapping
-    renderer.toneMappingExposure = 1.18
+    renderer.toneMappingExposure = 1.2
     el.innerHTML = ''
     el.appendChild(renderer.domElement)
 
@@ -150,10 +127,11 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
 
     const camera = new THREE.PerspectiveCamera(36, 1.4, 0.1, 30)
 
-    const hemi = new THREE.HemisphereLight(0xf1f5f9, 0x14161c, 0.85)
+    // Sculptural 3-point studio lighting to carve muscle striations cleanly on obsidian black
+    const hemi = new THREE.HemisphereLight(0xf1f5f9, 0x111318, 0.8)
     scene.add(hemi)
 
-    const keyLight = new THREE.DirectionalLight(0xfffaf2, 1.85)
+    const keyLight = new THREE.DirectionalLight(0xfffaf2, 1.95)
     keyLight.position.set(2.8, 4.8, 3.2)
     keyLight.castShadow = true
     keyLight.shadow.mapSize.width = 1024
@@ -168,16 +146,16 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
     keyLight.shadow.bias = -0.0005
     scene.add(keyLight)
 
-    const rimLight = new THREE.DirectionalLight(0xdbeafe, 1.35)
-    rimLight.position.set(-3.0, 3.0, -2.8)
+    const rimLight = new THREE.DirectionalLight(0xdbeafe, 1.45)
+    rimLight.position.set(-3.0, 3.1, -2.8)
     scene.add(rimLight)
 
-    const fillLight = new THREE.DirectionalLight(0xe2e8f0, 0.55)
-    fillLight.position.set(-2.5, 1.8, 2.5)
+    const fillLight = new THREE.DirectionalLight(0xe2e8f0, 0.52)
+    fillLight.position.set(-2.4, 1.6, 2.4)
     scene.add(fillLight)
 
     const floorMat = new THREE.MeshStandardMaterial({
-      color: 0x0e1015,
+      color: 0x0d0f14,
       roughness: 0.92,
       metalness: 0.04,
     })
@@ -188,7 +166,7 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
 
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(1.45, 1.47, 64),
-      new THREE.MeshBasicMaterial({ color: 0x262933, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ color: 0x22252f, side: THREE.DoubleSide })
     )
     ring.rotation.x = -Math.PI / 2
     ring.position.y = 0.002
@@ -271,7 +249,7 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
       const st = stateRef.current
       if (st.playing) {
         const speed = st.slowMo ? 0.5 : 1
-        st.cycleT = (st.cycleT + (dt / 3400) * speed) % 1
+        st.cycleT = (st.cycleT + (dt / 3200) * speed) % 1
       }
 
       const p = sampleMotion(st.cycleT)
@@ -290,6 +268,10 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
       const pose = sampleExercisePose(st.rig, p)
       human.applyPose(pose)
       human.setMuscleHighlights(st.impacts, p)
+
+      if (progressBarRef.current) {
+        progressBarRef.current.style.width = `${(p * 100).toFixed(1)}%`
+      }
 
       frameCount++
       if (frameCount % 4 === 0) {
@@ -312,9 +294,10 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
       renderer.dispose()
       apparatusSlotRef.current = null
     }
-  }, [mode])
+  }, [viewMode])
 
   const setCameraPreset = (preset: AnglePreset) => {
+    setViewMode('live')
     setActiveAngle(preset)
     const def = getDefaultCamera(rig)
     if (preset === '3/4') {
@@ -334,38 +317,11 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
 
   return (
     <div className="demo-wrap">
-      {mode === 'motion' && studioImg ? (
-        <div
-          className="animator-stage-3d motion-stage"
-          role="img"
-          aria-label={`Anatomical motion visual of ${variationName}`}
-        >
-          <div className="motion-viewport">
-            <img
-              src={studioImg}
-              alt=""
-              className="motion-half start-half"
-              draggable={false}
-            />
-            <img
-              src={studioImg}
-              alt=""
-              className="motion-half peak-half"
-              style={{ opacity: motionP }}
-              draggable={false}
-            />
-          </div>
-          <div className="stage-caption">{gripOrAngle}</div>
-          <div className="phase-chip">{motionP > 0.55 ? 'Peak' : 'Start'}</div>
-          <div className="motion-bar">
-            <div style={{ width: `${Math.round(motionP * 100)}%` }} />
-          </div>
-        </div>
-      ) : mode === 'split' && studioImg ? (
+      {viewMode === 'ref' && studioRef ? (
         <div className="animator-stage-3d split-stage">
           <img
-            src={studioImg}
-            alt={`${variationName} start and peak form`}
+            src={studioRef}
+            alt={`${variationName} start and peak anatomical reference`}
             className="split-img"
           />
           <div className="stage-caption">{gripOrAngle}</div>
@@ -374,62 +330,45 @@ export const ExerciseAnimator: React.FC<ExerciseAnimatorProps> = ({
         <div
           className="animator-stage-3d"
           role="img"
-          aria-label={`Interactive 3D human form demonstration of ${variationName}`}
+          aria-label={`Live 3D anatomical form demo of ${variationName}`}
         >
           {webglError ? (
-            <div className="webgl-fallback">3D view requires WebGL support.</div>
+            <div className="webgl-fallback">Live 3D motion requires WebGL support.</div>
           ) : (
             <div ref={containerRef} className="three-canvas-host" />
           )}
           <div className="stage-caption">{gripOrAngle}</div>
+          <div className="motion-bar">
+            <div ref={progressBarRef} />
+          </div>
         </div>
       )}
 
       <div className="camera-bar">
-        {studioImg ? (
-          <div className="angle-pills" role="group" aria-label="Visual mode">
-            {(['motion', 'split', '3d'] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                className={`angle-btn ${mode === m ? 'active' : ''}`}
-                onClick={() => setMode(m)}
-              >
-                {m === 'motion' ? 'Motion' : m === 'split' ? 'Start / Peak' : '3D'}
-              </button>
-            ))}
-          </div>
-        ) : (
-          <div className="angle-pills" role="group" aria-label="Camera angle">
-            {(['3/4', 'Front', 'Side', 'Back'] as const).map((preset) => (
-              <button
-                key={preset}
-                type="button"
-                className={`angle-btn ${activeAngle === preset ? 'active' : ''}`}
-                onClick={() => setCameraPreset(preset)}
-              >
-                {preset}
-              </button>
-            ))}
-          </div>
-        )}
+        <div className="angle-pills" role="group" aria-label="Camera angle">
+          {(['3/4', 'Front', 'Side', 'Back'] as const).map((preset) => (
+            <button
+              key={preset}
+              type="button"
+              className={`angle-btn ${viewMode === 'live' && activeAngle === preset ? 'active' : ''}`}
+              onClick={() => setCameraPreset(preset)}
+            >
+              {preset}
+            </button>
+          ))}
+          {studioRef && (
+            <button
+              type="button"
+              className={`angle-btn ${viewMode === 'ref' ? 'active' : ''}`}
+              onClick={() => setViewMode((m) => (m === 'ref' ? 'live' : 'ref'))}
+              title="View anatomical Start / Peak studio reference"
+            >
+              Ref
+            </button>
+          )}
+        </div>
 
-        {mode === '3d' && studioImg && (
-          <div className="angle-pills" role="group" aria-label="Camera angle">
-            {(['3/4', 'Front', 'Side', 'Back'] as const).map((preset) => (
-              <button
-                key={preset}
-                type="button"
-                className={`angle-btn ${activeAngle === preset ? 'active' : ''}`}
-                onClick={() => setCameraPreset(preset)}
-              >
-                {preset}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {mode !== 'split' && (
+        {viewMode === 'live' && (
           <div className="animator-controls">
             <button
               type="button"
